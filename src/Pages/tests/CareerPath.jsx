@@ -1,7 +1,8 @@
 // src/Pages/tests/CareerPath.jsx
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import jsPDF from "jspdf";
+import { fetchJourneyByJob } from "../../api/pathfinderApi";
 
 /* ---------------------- Données de base réutilisables ---------------------- */
 
@@ -419,9 +420,54 @@ function parseCostToYearlyNumber(costStr) {
 
 export default function CareerPath() {
   const { jobId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
-  const job = useMemo(() => CATALOG[jobId], [jobId]);
+  const jobFromState = location.state?.job || null;
+  const passedSessionId = location.state?.sessionId || null;
+
+  const storedResult = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("pf.results.mbti") || "null");
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const resultJobs = useMemo(
+    () =>
+      storedResult?.recommendedJobs ||
+      storedResult?.careers ||
+      storedResult?.jobs ||
+      [],
+    [storedResult]
+  );
+
+  const jobFromResults = useMemo(() => {
+    if (!Array.isArray(resultJobs)) return null;
+    return resultJobs.find(
+      (j) =>
+        j.id === jobId ||
+        j.slug === jobId ||
+        j.title === jobId ||
+        j.name === jobId
+    );
+  }, [resultJobs, jobId]);
+
+  const [job, setJob] = useState(() => {
+    const base = CATALOG[jobId];
+    const override = jobFromState || jobFromResults;
+    return base ? { ...base, ...override } : override || null;
+  });
+  const [journeyData, setJourneyData] = useState(null);
+  const [loadingJourney, setLoadingJourney] = useState(false);
+  const [journeyError, setJourneyError] = useState("");
+
+  const sessionId =
+    passedSessionId ||
+    storedResult?.sessionId ||
+    storedResult?.sessionExtId ||
+    null;
 
   const storageKey = `pf.path.${jobId}`;
   const [selectedFormationId, setSelectedFormationId] = useState(null);
@@ -434,6 +480,13 @@ export default function CareerPath() {
   const [priceFilter, setPriceFilter] = useState("all");
   const [showLocationMenu, setShowLocationMenu] = useState(false);
   const [showPriceMenu, setShowPriceMenu] = useState(false);
+
+  useEffect(() => {
+    const base = CATALOG[jobId];
+    const override = jobFromState || jobFromResults;
+    const next = base ? { ...base, ...override } : override || null;
+    setJob(next);
+  }, [jobFromState, jobFromResults, jobId]);
 
   useEffect(() => {
     if (!job) return;
@@ -457,6 +510,37 @@ export default function CareerPath() {
       }
     } catch {}
   }, [job, storageKey]);
+
+  useEffect(() => {
+    if (!sessionId || !jobId) return;
+    let cancelled = false;
+
+    async function loadJourney() {
+      try {
+        setJourneyError("");
+        setLoadingJourney(true);
+        const res = await fetchJourneyByJob({ sessionId, jobId });
+        if (cancelled) return;
+        setJourneyData(res);
+        if (res?.job) {
+          setJob((prev) => ({ ...(prev || {}), ...res.job }));
+        }
+      } catch (e) {
+        if (cancelled) return;
+        console.error(e);
+        setJourneyError(
+          e?.message || "Impossible de récupérer le parcours détaillé."
+        );
+      } finally {
+        if (!cancelled) setLoadingJourney(false);
+      }
+    }
+
+    loadJourney();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, jobId]);
 
   const [toast, setToast] = useState("");
 
@@ -513,7 +597,7 @@ export default function CareerPath() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  if (!job) {
+  if (!job || !job.companyTypes) {
     return (
       <div className="max-w-3xl mx-auto">
         <div className="rounded-2xl border bg-white p-6">
@@ -568,6 +652,22 @@ export default function CareerPath() {
     });
     return map;
   }, [job.companyTypes]);
+
+  const jobStats = useMemo(() => {
+    const stats = journeyData?.stats || job?.stats || null;
+    return {
+      nbOffersOnline: stats?.nbOffersOnline ?? stats?.offers ?? null,
+      hiringGrowthPercentYearOverYear:
+        stats?.hiringGrowthPercentYearOverYear ?? stats?.growth ?? null,
+      salaryRange: stats?.salaryRange || stats?.salary || job?.salary || null,
+    };
+  }, [journeyData, job]);
+
+  function formatStat(value, suffix = "") {
+    if (value === null || value === undefined || value === "") return "À préciser";
+    if (typeof value === "number") return `${value}${suffix}`;
+    return value;
+  }
 
   /* ------------ étapes du parcours (réutilisées dans le PDF + UI) ------------ */
 
@@ -1102,13 +1202,42 @@ export default function CareerPath() {
         <div className="text-gray-900 font-semibold">
           Statistiques du métier de {job.title}
         </div>
-        <p className="mt-2 text-sm text-gray-700">{job.market.hires}</p>
-        <div className="mt-4 rounded-xl bg-orange-100/60 text-orange-900 p-4 flex items-center justify-between">
-          <div className="font-medium">{job.market.demand}</div>
-          <span className="rounded-full bg-green-100 text-green-700 px-2 py-0.5 text-xs">
-            ✔ {job.market.trend}
-          </span>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl bg-white/80 border p-4">
+            <div className="text-xs uppercase tracking-wide text-gray-500">
+              Offres trouvées en ligne
+            </div>
+            <div className="text-xl font-semibold mt-1">
+              {formatStat(jobStats.nbOffersOnline)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/80 border p-4">
+            <div className="text-xs uppercase tracking-wide text-gray-500">
+              Évolution du taux d’embauche (1 an)
+            </div>
+            <div className="text-xl font-semibold mt-1">
+              {formatStat(jobStats.hiringGrowthPercentYearOverYear, "%")}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/80 border p-4">
+            <div className="text-xs uppercase tracking-wide text-gray-500">
+              Salaire moyen
+            </div>
+            <div className="text-xl font-semibold mt-1">
+              {formatStat(jobStats.salaryRange)}
+            </div>
+          </div>
         </div>
+        {loadingJourney && (
+          <div className="mt-3 text-xs text-gray-600">
+            Mise à jour des données depuis le backend...
+          </div>
+        )}
+        {journeyError && (
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {journeyError}
+          </div>
+        )}
       </section>
 
       {/* Timeline */}

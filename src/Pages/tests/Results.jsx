@@ -1,5 +1,5 @@
 // src/Pages/tests/Results.jsx
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMemo, useState } from "react";
 import jsPDF from "jspdf"; // 👉 pense à faire: npm install jspdf
 
@@ -275,12 +275,76 @@ function WhatsappIcon() {
 
 export default function ResultsPage() {
   const navigate = useNavigate();
-  const { isLoggedIn, isPremium } = getAuthState();
+  const location = useLocation();
+  const { isLoggedIn, isPremium: localPremium } = getAuthState();
   const [showShare, setShowShare] = useState(false);
 
-  /* --- Calculs profil --- */
-  const axes = useMemo(() => axisScoresFromLocalStorage(), []);
+  const storedResult = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("pf.results.mbti") || "null");
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const backendResult = location.state?.result || storedResult || null;
+
+  const backendPremium =
+    backendResult?.hasPaid ??
+    backendResult?.isPremium ??
+    backendResult?.premium ??
+    backendResult?.access?.hasPaid ??
+    backendResult?.access?.isPremium ??
+    (backendResult?.paymentStatus === "paid");
+
+  const hasPremiumAccess = !!(backendPremium || localPremium);
+
+  const mbtiCode =
+    backendResult?.mbtiCode || backendResult?.personalityType?.code || null;
+  const freeSummary =
+    backendResult?.personalityType?.description ||
+    backendResult?.personalityType?.summary ||
+    backendResult?.freeSummary ||
+    "";
+  const careersFromBackend =
+    backendResult?.recommendedJobs || backendResult?.careers || null;
+  const axesFromBackend =
+    backendResult?.axes || backendResult?.profile?.axes || null;
+  const competencesFromBackend =
+    backendResult?.competences ||
+    backendResult?.profile?.competences ||
+    backendResult?.profileSnapshot?.skills ||
+    null;
+
+  /* --- Calculs profil : priorité aux données du backend --- */
+  const axes = useMemo(() => {
+    if (axesFromBackend && typeof axesFromBackend === "object") {
+      return axesFromBackend;
+    }
+    return axisScoresFromLocalStorage();
+  }, [axesFromBackend]);
+
   const competences = useMemo(() => {
+    if (
+      Array.isArray(competencesFromBackend) &&
+      competencesFromBackend.length > 0
+    ) {
+      const colorByKey = {
+        technique: "bg-emerald-500",
+        analyse: "bg-violet-500",
+        communication: "bg-blue-600",
+        creativite: "bg-pink-500",
+        leadership: "bg-amber-600",
+      };
+
+      return competencesFromBackend.map((c, idx) => ({
+        key: c.key || c.id || `comp-${idx}`,
+        name: c.name || c.label || "Compétence",
+        color: colorByKey[c.key] || colorByKey[c.id] || "bg-gray-400",
+        score: Math.round((c.score ?? c.value ?? 0) * 10) / 10,
+      }));
+    }
+
     const data = [
       {
         key: "technique",
@@ -319,11 +383,110 @@ export default function ResultsPage() {
       },
     ].map((x) => ({ ...x, score: Math.round(x.score * 10) / 10 }));
     return data;
-  }, [axes]);
+  }, [axes, competencesFromBackend]);
 
-  const headline = headlineProfileType(axes);
-  const showCount = isPremium ? 8 : 3;
-  const jobs = useMemo(() => ALL_JOBS.slice(0, showCount), [showCount]);
+  const computedHeadline = headlineProfileType(axes);
+  const personalityLabel =
+    backendResult?.personalityType?.title ||
+    backendResult?.personalityType?.name ||
+    mbtiCode;
+  const headline = personalityLabel || computedHeadline;
+  const personalityDescription =
+    backendResult?.personalityType?.description ||
+    backendResult?.personalityType?.summary ||
+    freeSummary ||
+    "Ton profil révèle une orientation marquée vers tes axes forts. Tu excelles dans les environnements dynamiques qui valorisent l’innovation et la collaboration.";
+
+  const mainStrength =
+    backendResult?.mainStrength || backendResult?.profile?.mainStrength || {
+      label: "Force principale",
+      description: "Champ fort identifié par ton profil.",
+    };
+  const mainMotivation =
+    backendResult?.mainMotivation ||
+    backendResult?.profile?.mainMotivation || {
+      label: "Motivation clé",
+      description: "Ce qui te motive au quotidien selon ton analyse.",
+    };
+  const mainStyle =
+    backendResult?.mainStyle || backendResult?.profile?.mainStyle || {
+      label: "Style de travail",
+      description: "Approche privilégiée dans tes projets.",
+    };
+  const mainIntelligence =
+    backendResult?.mainIntelligence ||
+    backendResult?.profile?.mainIntelligence || {
+      label: "Type d’intelligence",
+      description: "Dominante cognitive détectée par le test.",
+    };
+
+  const jobs = useMemo(() => {
+    let mapped = [];
+    if (Array.isArray(careersFromBackend) && careersFromBackend.length > 0) {
+      mapped = careersFromBackend.map((c, idx) => {
+        const score =
+          typeof c.matchScore === "number"
+            ? Math.round(c.matchScore * 100)
+            : typeof c.score === "number"
+            ? c.score
+            : 80;
+
+        const pros =
+          Array.isArray(c.pros) && c.pros.length > 0
+            ? c.pros
+            : Array.isArray(c.advantages) && c.advantages.length > 0
+            ? c.advantages
+            : [];
+        const cons =
+          Array.isArray(c.cons) && c.cons.length > 0
+            ? c.cons
+            : Array.isArray(c.challenges) && c.challenges.length > 0
+            ? c.challenges
+            : [];
+
+        return {
+          id: c.id || c.slug || `career-${idx}`,
+          name: c.title || c.name || "Métier recommandé",
+          tag: c.tag || c.domain || c.industry || "Métier conseillé",
+          score,
+          why:
+            c.why ||
+            c.description ||
+            (score ? `Ce métier est aligné avec ton profil (${score}%).` : ""),
+          pros: pros.slice(0, 3),
+          cons: cons.slice(0, 3),
+          stats: c.stats || null,
+        };
+      });
+    }
+
+    if (hasPremiumAccess) {
+      const needed = Math.max(5, mapped.length);
+      return [...mapped, ...ALL_JOBS].slice(0, needed);
+    }
+
+    return mapped.length ? mapped.slice(0, 3) : ALL_JOBS.slice(0, 3);
+  }, [careersFromBackend, hasPremiumAccess]);
+
+  const trainings = useMemo(() => {
+    const source = backendResult?.trainings || backendResult?.formations;
+    if (Array.isArray(source) && source.length > 0) {
+      return source.slice(0, 3).map((t, idx) => ({
+        id: t.id || t.slug || `training-${idx}`,
+        school: t.school || t.institution || "Établissement",
+        title: t.title || t.program || t.name || "Formation",
+        type: t.type || t.category || t.kind || "Programme",
+        duration: t.duration || t.length || t.durationMonths || "",
+        cost: t.cost || t.tuition || t.price || "",
+        location:
+          t.location ||
+          [t.city, t.country].filter(Boolean).join(" – ") ||
+          "",
+        admission: t.admission || t.admissionConditions || t.entry || "",
+      }));
+    }
+    return [];
+  }, [backendResult]);
 
   function restart() {
     try {
@@ -381,7 +544,7 @@ export default function ResultsPage() {
       doc.text(`• ${j.name} (${j.score}%)`, 12, y);
       y += 5;
 
-      if (isPremium) {
+      if (hasPremiumAccess) {
         doc.setFontSize(9);
         const split = doc.splitTextToSize(j.why, 180);
         doc.text(split, 16, y);
@@ -452,7 +615,7 @@ export default function ResultsPage() {
         </div>
 
         {/* Bandeau Premium activé */}
-        {isPremium && (
+        {hasPremiumAccess && (
           <div className="mt-6 rounded-2xl bg-gradient-to-r from-indigo-700 to-blue-600 text-white p-4">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
@@ -505,35 +668,37 @@ export default function ResultsPage() {
               </span>
               <span className="font-medium">{headline}</span>
             </div>
-            <p className="mt-2 text-sm text-gray-700">
-              Ton profil révèle une forte orientation vers <b>Technique</b> et{" "}
-              <b>Analyse</b>. Tu excelles dans les environnements dynamiques qui
-              valorisent l’innovation et la collaboration.
+            <p className="mt-2 text-sm text-gray-700 whitespace-pre-line">
+              {personalityDescription}
             </p>
           </div>
 
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <div className="rounded-xl bg-blue-50 p-4">
               <div className="text-sm text-gray-500">Force</div>
-              <div className="font-medium">Technique</div>
+              <div className="font-medium">{mainStrength.label}</div>
+              <p className="mt-1 text-sm text-gray-700">{mainStrength.description}</p>
             </div>
             <div className="rounded-xl bg-green-50 p-4">
               <div className="text-sm text-gray-500">Style</div>
-              <div className="font-medium">Collaboratif</div>
+              <div className="font-medium">{mainStyle.label}</div>
+              <p className="mt-1 text-sm text-gray-700">{mainStyle.description}</p>
             </div>
             <div className="rounded-xl bg-indigo-50 p-4">
               <div className="text-sm text-gray-500">Motivation</div>
-              <div className="font-medium">Innovation</div>
+              <div className="font-medium">{mainMotivation.label}</div>
+              <p className="mt-1 text-sm text-gray-700">{mainMotivation.description}</p>
             </div>
             <div className="rounded-xl bg-amber-50 p-4">
-              <div className="text-sm text-gray-500">Potentiel</div>
-              <div className="font-medium">Élevé</div>
+              <div className="text-sm text-gray-500">Type d’intelligence</div>
+              <div className="font-medium">{mainIntelligence.label}</div>
+              <p className="mt-1 text-sm text-gray-700">{mainIntelligence.description}</p>
             </div>
           </div>
         </section>
 
         {/* Carte Premium (non premium) */}
-        {!isPremium && (
+        {!hasPremiumAccess && (
           <section className="mt-8 rounded-2xl border-2 border-indigo-300 bg-indigo-50 p-0 overflow-hidden">
             <div className="px-5 py-4 flex items-center justify-between">
               <div>
@@ -589,13 +754,13 @@ export default function ResultsPage() {
             Tes métiers recommandés
           </div>
 
-          {!isPremium && (
+          {!hasPremiumAccess ? (
             <div className="mt-3 rounded-xl bg-violet-50 border border-violet-200 p-4 text-sm text-violet-900">
               <div className="font-medium">Version gratuite limitée :</div>
               <ul className="list-disc ml-5 mt-1 space-y-1">
-                <li>Seulement 3 métiers visibles</li>
-                <li>Pas de descriptions détaillées</li>
-                <li>Pas d’accès aux parcours</li>
+                <li>Section détaillée accessible après paiement</li>
+                <li>Métiers recommandés complets (au moins 5)</li>
+                <li>Avantages, défis et parcours détaillés inclus</li>
               </ul>
               <button
                 onClick={handlePayNow}
@@ -604,31 +769,29 @@ export default function ResultsPage() {
                 Passer à la version Premium pour tout débloquer
               </button>
             </div>
-          )}
-
-          <div className="mt-4 space-y-6">
-            {jobs.map((j) => (
-              <div
-                key={j.id}
-                className="rounded-2xl border bg-white overflow-hidden"
-              >
-                <div className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-lg font-semibold">{j.name}</div>
-                      <div className="mt-1 inline-flex items-center gap-2 text-xs">
-                        <span className="rounded-full bg-gray-100 px-2 py-0.5">
-                          {j.tag}
-                        </span>
+          ) : (
+            <>
+              <div className="mt-4 space-y-6">
+                {jobs.map((j) => (
+                  <div
+                    key={j.id}
+                    className="rounded-2xl border bg-white overflow-hidden"
+                  >
+                    <div className="p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-lg font-semibold">{j.name}</div>
+                          <div className="mt-1 inline-flex items-center gap-2 text-xs">
+                            <span className="rounded-full bg-gray-100 px-2 py-0.5">
+                              {j.tag}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-orange-600 font-semibold">
+                          {j.score}%
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-orange-600 font-semibold">
-                      {j.score}%
-                    </div>
-                  </div>
 
-                  {isPremium ? (
-                    <>
                       <p className="mt-3 text-sm text-gray-700">
                         <span className="text-orange-600 font-medium">
                           Pourquoi ce métier pour toi :
@@ -636,58 +799,98 @@ export default function ResultsPage() {
                         {j.why}
                       </p>
 
-                      <div className="mt-4 grid md:grid-cols-2 gap-4">
-                        <div className="rounded-xl bg-green-50 p-4">
-                          <div className="font-medium text-green-900">
-                            Avantages
-                          </div>
-                          <ul className="mt-2 text-sm text-green-800 list-disc ml-5">
-                            {j.pros.map((p, i) => (
-                              <li key={i}>{p}</li>
-                            ))}
-                          </ul>
+                      {(j.pros?.length > 0 || j.cons?.length > 0) && (
+                        <div className="mt-4 grid md:grid-cols-2 gap-4">
+                          {j.pros?.length > 0 && (
+                            <div className="rounded-xl bg-green-50 p-4">
+                              <div className="font-medium text-green-900">
+                                Avantages
+                              </div>
+                              <ul className="mt-2 text-sm text-green-800 list-disc ml-5">
+                                {j.pros.map((p, i) => (
+                                  <li key={i}>{p}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {j.cons?.length > 0 && (
+                            <div className="rounded-xl bg-amber-50 p-4">
+                              <div className="font-medium text-amber-900">
+                                Défis
+                              </div>
+                              <ul className="mt-2 text-sm text-amber-800 list-disc ml-5">
+                                {j.cons.map((c, i) => (
+                                  <li key={i}>{c}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                         </div>
-                        <div className="rounded-xl bg-amber-50 p-4">
-                          <div className="font-medium text-amber-900">
-                            Défis
-                          </div>
-                          <ul className="mt-2 text-sm text-amber-800 list-disc ml-5">
-                            {j.cons.map((c, i) => (
-                              <li key={i}>{c}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
+                      )}
 
                       <div className="mt-4">
                         <Link
                           to={`/parcours/${j.id}`}
+                          state={{ job: j, sessionId: backendResult?.sessionId || null }}
                           className="inline-flex items-center justify-center w-full md:w-auto rounded-xl border px-4 py-2 hover:bg-indigo-50"
                         >
                           Voir le parcours détaillé →
                         </Link>
                       </div>
-                    </>
-                  ) : (
-                    <div className="mt-3 text-sm text-gray-500 inline-flex items-center gap-2">
-                      <span className="inline-block h-4 w-4 rounded-full bg-gray-200" />
-                      Détails disponibles en version Premium
                     </div>
-                  )}
-                </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          <div className="mt-6">
-            <button
-              onClick={restart}
-              className="w-full rounded-xl border bg-white px-4 py-3 hover:bg-gray-50"
-            >
-              Repasser le test
-            </button>
-          </div>
+              <div className="mt-6">
+                <button
+                  onClick={restart}
+                  className="w-full rounded-xl border bg-white px-4 py-3 hover:bg-gray-50"
+                >
+                  Repasser le test
+                </button>
+              </div>
+            </>
+          )}
         </section>
+
+        {hasPremiumAccess && trainings.length > 0 && (
+          <section className="mt-8 rounded-2xl border bg-white p-6">
+            <div className="font-semibold text-gray-900">
+              Formations disponibles
+            </div>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {trainings.map((t) => (
+                <div key={t.id} className="rounded-xl border bg-white p-4">
+                  <div className="text-xs uppercase tracking-wide text-gray-500">
+                    {t.type}
+                  </div>
+                  <div className="text-lg font-semibold mt-1">{t.title}</div>
+                  <div className="text-sm text-gray-700">{t.school}</div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-sm text-gray-700">
+                    <div className="flex items-center gap-2">
+                      <span>⏳</span>
+                      <span>{t.duration || "Durée non fournie"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span>💶</span>
+                      <span>{t.cost || "Tarif à préciser"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span>📍</span>
+                      <span>{t.location || "Lieu à préciser"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span>📝</span>
+                      <span>{t.admission || "Admission à préciser"}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Conseils */}
         <section className="mt-8 rounded-2xl border bg-white p-6">
@@ -705,20 +908,21 @@ export default function ResultsPage() {
         <section className="mt-8 rounded-2xl border border-dashed bg-gray-50 p-4 text-sm text-gray-700">
           <div className="font-medium">🔧 Debug Info (dev only)</div>
           <div className="mt-1">
-            • isPremium:{" "}
-            {isPremium ? (
+            • hasPremiumAccess:{" "}
+            {hasPremiumAccess ? (
               <span className="text-green-700">TRUE (Premium)</span>
             ) : (
               <span className="text-rose-700">FALSE (Gratuit)</span>
             )}
           </div>
-          <div>• Métiers affichés: {jobs.length} / 8</div>
+          <div>• Métiers affichés: {jobs.length}</div>
           <div>
             • Version:{" "}
-            {isPremium
+            {hasPremiumAccess
               ? "PREMIUM (détails complets)"
-              : "GRATUITE (3 métiers basiques)"}
+              : "GRATUITE (section verrouillée)"}
           </div>
+          <div>• Résultat backend présent: {backendResult ? "oui" : "non"}</div>
         </section>
       </main>
 

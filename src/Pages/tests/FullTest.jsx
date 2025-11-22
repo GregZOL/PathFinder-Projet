@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Button from "../../components/ui/Button.jsx";
 import Card from "../../components/ui/Card.jsx";
 import { fullTestQuestions } from "../../data/fullTestQuestions.js";
+import { startMbtiTest } from "../../api/pathfinderApi"; // connexion n8n
 
 const Progress = ({ current, total }) => (
   <div className="w-full">
@@ -77,9 +78,31 @@ export default function FullTest() {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
 
+  // Session backend (n8n)
+  const [sessionId, setSessionId] = useState(null);
+  const [loadingSession, setLoadingSession] = useState(true);
+  const [error, setError] = useState("");
+
   useEffect(() => {
     localStorage.setItem("fullTest.answers", JSON.stringify(answers));
   }, [answers]);
+
+  // Initialise la session côté backend
+  useEffect(() => {
+    async function initSession() {
+      try {
+        setError("");
+        const res = await startMbtiTest();
+        setSessionId(res.sessionId);
+      } catch (e) {
+        console.error(e);
+        setError("Impossible de démarrer le test. Merci de réessayer plus tard.");
+      } finally {
+        setLoadingSession(false);
+      }
+    }
+    initSession();
+  }, []);
 
   const q = fullTestQuestions[index];
   const selected = answers[index] ?? null;
@@ -96,6 +119,17 @@ export default function FullTest() {
 
   const canNext = selected !== null;
 
+  // Conversion des réponses en valeurs normalisées (0..1) attendues par n8n
+  function buildNumericAnswers() {
+    return fullTestQuestions.map((question, i) => {
+      const optIdx = answers[i];
+      if (typeof optIdx !== "number") return 0.5;
+      const maxIndex = question.options.length - 1;
+      if (maxIndex <= 0) return 0.5;
+      return optIdx / maxIndex;
+    });
+  }
+
   // Soumission de l'email dans le pop-up
   function handleConfirmEmail() {
     setEmailError("");
@@ -106,9 +140,25 @@ export default function FullTest() {
       return;
     }
 
+    if (!sessionId) {
+      setEmailError(
+        "La session du test n’a pas pu être initialisée. Merci de recharger la page."
+      );
+      return;
+    }
+
+    const normalizedAnswers = buildNumericAnswers();
+
     // On ne sauvegarde plus l'email, on va juste sur la page d'analyse
     setShowEmailModal(false);
-    navigate("/tests/complet/analyse");
+    navigate("/tests/complet/analyse", {
+      state: {
+        sessionId,
+        answers: normalizedAnswers,
+        rawAnswers: answers,
+        email,
+      },
+    });
   }
 
   // *** ACTION DU BOUTON SUIVANT ***
@@ -146,6 +196,26 @@ export default function FullTest() {
   const completion = answers.filter(
     (x) => x !== undefined && x !== null
   ).length;
+
+  if (loadingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <p className="text-sm text-gray-600">
+          Initialisation du test MBTI en cours...
+        </p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <div className="max-w-md rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white">
