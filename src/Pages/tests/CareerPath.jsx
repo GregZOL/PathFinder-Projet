@@ -597,7 +597,8 @@ export default function CareerPath() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  if (!job || !job.companyTypes) {
+  // Si on n'a toujours pas de job, on affiche l'écran d'erreur
+  if (!job) {
     return (
       <div className="max-w-3xl mx-auto">
         <div className="rounded-2xl border bg-white p-6">
@@ -612,6 +613,10 @@ export default function CareerPath() {
       </div>
     );
   }
+
+  // Défauts de secours si le backend ne renvoie pas formations / companyTypes
+  const formationsForJob = job.formations || TECH_FORMATIONS;
+  const companyTypes = job.companyTypes || TECH_COMPANY_TYPES;
 
   const DURATIONS = {
     formationInit: "2-5 ans",
@@ -631,7 +636,7 @@ export default function CareerPath() {
 
   // première formation validée
   const firstValidatedFormation = validatedFormationId
-    ? job.formations.find((f) => f.id === validatedFormationId)
+    ? formationsForJob.find((f) => f.id === validatedFormationId)
     : null;
 
   // états dérivés pour les steps (pour les badges "Validé")
@@ -647,11 +652,11 @@ export default function CareerPath() {
   // index rapide par id pour les types d'entreprises
   const companyTypeById = useMemo(() => {
     const map = {};
-    job.companyTypes.forEach((t) => {
+    companyTypes.forEach((t) => {
       map[t.id] = t;
     });
     return map;
-  }, [job.companyTypes]);
+  }, [companyTypes]);
 
   const jobStats = useMemo(() => {
     const stats = journeyData?.stats || job?.stats || null;
@@ -841,7 +846,7 @@ export default function CareerPath() {
   /* ------------ application des filtres formations ------------ */
 
   const filteredFormations = useMemo(() => {
-    return job.formations.filter((f) => {
+    return formationsForJob.filter((f) => {
       // filtre localisation
       if (locationFilter !== "all") {
         const loc = (f.location || "").toLowerCase();
@@ -858,7 +863,7 @@ export default function CareerPath() {
 
       return true;
     });
-  }, [job.formations, locationFilter, priceFilter]);
+  }, [formationsForJob, locationFilter, priceFilter]);
 
   const locationLabel = (() => {
     switch (locationFilter) {
@@ -1025,7 +1030,7 @@ export default function CareerPath() {
     ];
 
     const totalPct =
-      job.formations.reduce(
+      formationsForJob.reduce(
         (acc, f) => acc + (f.marketStat?.pct || 0),
         0
       ) || 1;
@@ -1033,7 +1038,7 @@ export default function CareerPath() {
     let currentX = marginX;
     let currentY = y2;
 
-    job.formations.forEach((f, idx) => {
+    formationsForJob.forEach((f, idx) => {
       const pct = f.marketStat?.pct || 0;
       let width = (pct / totalPct) * usableWidth;
       if (width < 90) width = 90;
@@ -1548,7 +1553,7 @@ export default function CareerPath() {
         </p>
 
         <div className="mt-5 space-y-8">
-          {job.companyTypes.map((t) => (
+          {companyTypes.map((t) => (
             <div key={t.id} className="rounded-2xl border bg-white">
               <div className="p-5">
                 <div className="inline-flex items-center gap-2">

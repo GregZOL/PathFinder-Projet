@@ -1,13 +1,45 @@
 // src/Pages/tests/Completion.jsx
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  checkoutJourney,
+  markOrderPaid,
+  generateJourney,
+} from "../../api/pathfinderApi";
 
 export default function Completion() {
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
 
   function restart() {
     // on efface les réponses pour repartir à zéro
     try { localStorage.removeItem("fullTest.answers"); } catch {}
     navigate("/tests/complet");
+  }
+
+  async function handleGeneratePaidJourney() {
+    try {
+      setLoading(true);
+      setStatusMsg("Création de la commande...");
+      const checkout = await checkoutJourney();
+
+      setStatusMsg("Validation du paiement (démo)...");
+      await markOrderPaid({ orderId: checkout.orderId });
+
+      setStatusMsg("Génération du parcours personnalisé...");
+      const journeyRes = await generateJourney();
+
+      setStatusMsg(
+        `Parcours généré (ID: ${journeyRes.journeyId || "inconnu"})`
+      );
+      console.log("generate =>", journeyRes);
+    } catch (e) {
+      console.error("Erreur génération parcours :", e);
+      setStatusMsg("Erreur : " + (e?.message || "impossible de générer le parcours"));
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -86,6 +118,28 @@ export default function Completion() {
           >
             Parler à l’assistant IA
           </Link>
+        </div>
+
+        {/* Génération du parcours payant (démo) */}
+        <div className="mt-8 rounded-2xl border border-orange-200 bg-orange-50 p-6 text-center">
+          <h3 className="font-semibold">Générer mon parcours personnalisé</h3>
+          <p className="mt-2 text-sm text-gray-700">
+            Lance la commande démo, marque-la payée, puis génère le parcours via n8n.
+          </p>
+          <button
+            onClick={handleGeneratePaidJourney}
+            disabled={loading}
+            className={`mt-4 inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-white ${
+              loading ? "bg-orange-300 cursor-not-allowed" : "bg-orange-500 hover:bg-orange-600"
+            }`}
+          >
+            {loading ? "Génération en cours..." : "Générer mon parcours"}
+          </button>
+          {statusMsg && (
+            <div className="mt-3 text-xs text-gray-700">
+              {statusMsg}
+            </div>
+          )}
         </div>
       </main>
     </div>

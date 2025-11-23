@@ -1,8 +1,10 @@
 // src/App.jsx
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useEffect } from "react";
 
 import Topbar from "./layout/Topbar.jsx";
 import AssistantWidget from "./layout/AssistantWidget.jsx";
+import { loginDemo } from "./api/pathfinderApi";
 
 import Home from "./Pages/Home.jsx";
 import OnboardingStep1 from "./Pages/OnboardingStep1.jsx";
@@ -26,6 +28,13 @@ import AssistantPage from "./Pages/PageAssistant.jsx";
 
 
 export default function App() {
+  useEffect(() => {
+    loginDemo().catch((err) => {
+      // on log juste pour debug, l'app reste utilisable en mode démo
+      console.error("loginDemo failed:", err);
+    });
+  }, []);
+
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <main className="max-w-6xl mx-auto px-4 py-8">

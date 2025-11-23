@@ -1,4 +1,3 @@
-// src/api/pathfinderApi.js
 import { apiPost } from "./client";
 
 // Utilitaire: récupérer l'id utilisateur (démos)
@@ -32,7 +31,7 @@ export async function startMbtiTest() {
   const userExtId = getUserExtId();
   const body = { user_id: userExtId };
 
-  const data = await apiPost("/api/tests/mbti/start", body);
+  const data = await apiPost("/api/tests/mbti/start", body, { withAuth: true });
   // Réponse n8n: { sessionId, test: "mbti", status: "started" }
   return data;
 }
@@ -50,7 +49,7 @@ export async function submitMbtiTest({ sessionId, answers }) {
     user_id: userExtId,
   };
 
-  const data = await apiPost("/api/tests/mbti/submit", body);
+  const data = await apiPost("/api/tests/mbti/submit", body, { withAuth: true });
 
   // Réponse (d’après ton workflow) :
   // {
@@ -71,7 +70,7 @@ export async function checkoutJourney() {
   const userExtId = getUserExtId();
   const body = { user_id: userExtId };
 
-  const data = await apiPost("/api/journeys/checkout", body);
+  const data = await apiPost("/api/journeys/checkout", body, { withAuth: true });
   // { orderId, status: "draft", mode: "mock" }
   return data;
 }
@@ -82,7 +81,7 @@ export async function checkoutJourney() {
  */
 export async function markOrderPaid({ orderId }) {
   const body = { orderId };
-  const data = await apiPost("/api/demo/mark-paid", body);
+  const data = await apiPost("/api/demo/mark-paid", body, { withAuth: true });
   // { status: "paid" }
   return data;
 }
@@ -95,7 +94,7 @@ export async function generateJourney() {
   const userExtId = getUserExtId();
   const body = { user_id: userExtId };
 
-  const data = await apiPost("/api/journeys/generate", body);
+  const data = await apiPost("/api/journeys/generate", body, { withAuth: true });
   // { journeyId, mbtiCode, paidSummary, journeys? }
   return data;
 }
@@ -104,7 +103,12 @@ export async function generateJourney() {
  * 7) Affiner un parcours avec des contraintes
  * n8n attend body: { journeyId, maxBudgetPerYear, preferredLocations, maxTotalDurationMonths }
  */
-export async function refineJourney({ journeyId, maxBudgetPerYear, preferredLocations, maxTotalDurationMonths }) {
+export async function refineJourney({
+  journeyId,
+  maxBudgetPerYear,
+  preferredLocations,
+  maxTotalDurationMonths,
+}) {
   const body = {
     journeyId,
     maxBudgetPerYear,
@@ -112,7 +116,45 @@ export async function refineJourney({ journeyId, maxBudgetPerYear, preferredLoca
     maxTotalDurationMonths,
   };
 
-  const data = await apiPost("/api/journeys/refine", body);
+  const data = await apiPost("/api/journeys/refine", body, { withAuth: true });
   // { journeyId, journeys, constraints }
+  return data;
+}
+
+/**
+ * 8) Récupérer un parcours détaillé pour un métier spécifique
+ * n8n attend: body.sessionId, body.jobId
+ */
+export async function fetchJourneyByJob({ sessionId, jobId }) {
+  const body = { sessionId, jobId };
+
+  // Route prévue côté n8n : /api/journeys/by-job
+  const data = await apiPost("/api/journeys/by-job", body, { withAuth: true });
+
+  // Réponse attendue (à implémenter dans n8n) :
+  // {
+  //   job: { id, title, industry },
+  //   stats: { nbOffersOnline, hiringGrowthPercentYearOverYear, salaryRange },
+  //   journey?: {...}
+  // }
+  return data;
+}
+
+/**
+ * 9) Récupérer les types d'entreprises pour un métier donné
+ * n8n attend: body.sessionId, body.jobId
+ * route: /api/journeys/company-types
+ */
+export async function fetchCompanyTypes({ sessionId, jobId }) {
+  const body = { sessionId, jobId };
+
+  const data = await apiPost("/api/journeys/company-types", body, { withAuth: true });
+  // Réponse n8n (d'après le workflow) :
+  // {
+  //   sessionId,
+  //   jobId,
+  //   job: { id, title, industry, stats? },
+  //   companyTypes: [...]
+  // }
   return data;
 }
