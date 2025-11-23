@@ -843,6 +843,34 @@ export default function CareerPath() {
     seniorStep,
   ];
 
+  // Étapes provenant du backend (journey/refine) si disponibles
+  const stepsToRender = useMemo(() => {
+    const backendSteps =
+      journeyData?.journey?.steps ||
+      journeyData?.steps ||
+      journeyData?.journeySteps ||
+      null;
+
+    if (Array.isArray(backendSteps) && backendSteps.length > 0) {
+      return backendSteps.map((s, idx) => ({
+        id: s.id || `step-${idx}`,
+        title: s.title || s.label || "Étape",
+        subtitle: s.subtitle || s.detail || "",
+        duration: s.duration || s.right || s.approx_duration_months || "",
+        color: s.color || s.dot || "orange",
+      }));
+    }
+
+    // Fallback sur le parcours statique existant
+    return timelineSteps.map((s, idx) => ({
+      id: s.key || `local-${idx}`,
+      title: s.title,
+      subtitle: s.subtitle,
+      duration: s.right,
+      color: s.dot || "orange",
+    }));
+  }, [journeyData, timelineSteps]);
+
   /* ------------ application des filtres formations ------------ */
 
   const filteredFormations = useMemo(() => {
@@ -1257,23 +1285,16 @@ export default function CareerPath() {
             className="pointer-events-none absolute left-9 top-0 bottom-0 w-[3px] bg-gradient-to-b from-orange-400 via-blue-400 to-orange-400"
           />
 
-          {timelineSteps.map((step) => {
-            const isCustom = !!step.isCustom;
-
-            let dotColorClass = "";
-            if (step.dot === "orange") {
-              dotColorClass =
-                step.key === "formationInit"
-                  ? "border-orange-500"
-                  : "border-orange-300";
-            } else if (step.dot === "blue") {
-              dotColorClass = "border-blue-300";
-            } else if (step.dot === "green") {
-              dotColorClass = "border-green-500 bg-green-500";
-            }
+          {stepsToRender.map((step, idx) => {
+            const dotColorClass =
+              step.color === "green"
+                ? "border-green-500 bg-green-500"
+                : step.color === "orange"
+                ? "border-orange-500"
+                : "border-blue-300";
 
             return (
-              <li key={step.key} className="relative pl-16 md:pl-20">
+              <li key={step.id || idx} className="relative pl-16 md:pl-20">
                 <span
                   aria-hidden
                   className={[
@@ -1284,75 +1305,22 @@ export default function CareerPath() {
                     .join(" ")}
                 />
 
-                <div
-                  className={[
-                    "flex items-start justify-between gap-8 ml-0",
-                    isCustom
-                      ? "rounded-2xl border border-orange-100 bg-orange-50/40 px-4 py-3"
-                      : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
+                <div className="flex items-start justify-between gap-8 ml-0">
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <div
-                        className={`font-semibold ${
-                          isCustom ? "text-base" : "text-lg"
-                        }`}
-                      >
-                        {step.title}
-                      </div>
-                      {step.badge && (
-                        <span
-                          className={[
-                            "inline-flex items-center rounded-full text-xs px-2 py-0.5",
-                            step.badgeTone === "orange"
-                              ? "bg-orange-100 text-orange-700"
-                              : "bg-green-100 text-green-700",
-                          ]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          {step.badge}
-                        </span>
-                      )}
+                      <div className="font-semibold text-lg">{step.title}</div>
                     </div>
 
                     <div className="text-gray-600 text-sm">
                       {step.subtitle}
                     </div>
-
-                    {/* Boutons modifier / supprimer pour les étapes éditables */}
-                    {typeof step.editableStepIndex === "number" && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                        <span className="text-gray-500">Étape :</span>
-                        <select
-                          className="rounded-lg border bg-white px-2 py-1 text-xs"
-                          value={step.currentStepType}
-                          onChange={(e) =>
-                            updateStep(step.editableStepIndex, e.target.value)
-                          }
-                        >
-                          {STEP_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          onClick={() => deleteStep(step.editableStepIndex)}
-                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs text-red-700 hover:bg-red-100"
-                        >
-                          Supprimer
-                        </button>
-                      </div>
-                    )}
                   </div>
 
-                  <span className="shrink-0 rounded-full bg-gray-100 text-gray-700 text-xs px-3 py-1">
-                    {step.right}
-                  </span>
+                  {step.duration && (
+                    <span className="shrink-0 rounded-full bg-gray-100 text-gray-700 text-xs px-3 py-1">
+                      {step.duration}
+                    </span>
+                  )}
                 </div>
               </li>
             );
