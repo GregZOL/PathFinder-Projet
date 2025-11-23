@@ -13,8 +13,13 @@ function getUserExtId() {
 export async function loginDemo() {
   const data = await apiPost("/api/demo/login", {}, { withAuth: false });
 
-  if (data?.token) localStorage.setItem("pf_token", data.token);
-  if (data?.user?.extId) localStorage.setItem("pf_user_extId", data.user.extId);
+  // On stocke côté navigateur
+  if (data?.token) {
+    localStorage.setItem("pf_token", data.token);
+  }
+  if (data?.user?.extId) {
+    localStorage.setItem("pf_user_extId", data.user.extId);
+  }
 
   return data; // { user: { extId, email }, token }
 }
@@ -27,7 +32,9 @@ export async function startMbtiTest() {
   const userExtId = getUserExtId();
   const body = { user_id: userExtId };
 
-  return apiPost("/api/tests/mbti/start", body);
+  const data = await apiPost("/api/tests/mbti/start", body);
+  // Réponse n8n: { sessionId, test: "mbti", status: "started" }
+  return data;
 }
 
 /**
@@ -36,8 +43,24 @@ export async function startMbtiTest() {
  */
 export async function submitMbtiTest({ sessionId, answers }) {
   const userExtId = getUserExtId();
-  const body = { sessionId, answers, user_id: userExtId };
-  return apiPost("/api/tests/mbti/submit", body);
+
+  const body = {
+    sessionId,
+    answers,
+    user_id: userExtId,
+  };
+
+  const data = await apiPost("/api/tests/mbti/submit", body);
+
+  // Réponse (d’après ton workflow) :
+  // {
+  //   sessionId,
+  //   mbtiCode,
+  //   facets,
+  //   freeSummary,
+  //   careers
+  // }
+  return data;
 }
 
 /**
@@ -46,7 +69,11 @@ export async function submitMbtiTest({ sessionId, answers }) {
  */
 export async function checkoutJourney() {
   const userExtId = getUserExtId();
-  return apiPost("/api/journeys/checkout", { user_id: userExtId });
+  const body = { user_id: userExtId };
+
+  const data = await apiPost("/api/journeys/checkout", body);
+  // { orderId, status: "draft", mode: "mock" }
+  return data;
 }
 
 /**
@@ -54,7 +81,10 @@ export async function checkoutJourney() {
  * n8n attend body.orderId
  */
 export async function markOrderPaid({ orderId }) {
-  return apiPost("/api/demo/mark-paid", { orderId });
+  const body = { orderId };
+  const data = await apiPost("/api/demo/mark-paid", body);
+  // { status: "paid" }
+  return data;
 }
 
 /**
@@ -63,22 +93,26 @@ export async function markOrderPaid({ orderId }) {
  */
 export async function generateJourney() {
   const userExtId = getUserExtId();
-  return apiPost("/api/journeys/generate", { user_id: userExtId });
+  const body = { user_id: userExtId };
+
+  const data = await apiPost("/api/journeys/generate", body);
+  // { journeyId, mbtiCode, paidSummary, journeys? }
+  return data;
 }
 
 /**
  * 7) Affiner un parcours avec des contraintes
- * body: { journeyId, maxBudgetPerYear, preferredLocations, maxTotalDurationMonths }
+ * n8n attend body: { journeyId, maxBudgetPerYear, preferredLocations, maxTotalDurationMonths }
  */
 export async function refineJourney({ journeyId, maxBudgetPerYear, preferredLocations, maxTotalDurationMonths }) {
-  const body = { journeyId, maxBudgetPerYear, preferredLocations, maxTotalDurationMonths };
-  return apiPost("/api/journeys/refine", body);
-}
+  const body = {
+    journeyId,
+    maxBudgetPerYear,
+    preferredLocations,
+    maxTotalDurationMonths,
+  };
 
-/**
- * 8) Récupérer un parcours détaillé pour un métier spécifique
- * Prévu pour /api/journeys/by-job (à implémenter côté n8n).
- */
-export async function fetchJourneyByJob({ sessionId, jobId }) {
-  return apiPost("/api/journeys/by-job", { sessionId, jobId });
+  const data = await apiPost("/api/journeys/refine", body);
+  // { journeyId, journeys, constraints }
+  return data;
 }
