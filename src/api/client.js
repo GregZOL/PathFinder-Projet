@@ -32,12 +32,17 @@ function buildHeaders({ withAuth = true } = {}) {
     "Content-Type": "application/json",
   };
 
-  if (withAuth) {
-    const token =
-      localStorage.getItem("pf_token") || import.meta.env?.VITE_PATHFINDER_API_TOKEN;
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (!withAuth) {
+    return headers;
   }
 
+  const storedToken = localStorage.getItem("pf_token");
+  const envToken = import.meta.env?.VITE_PATHFINDER_API_TOKEN;
+
+  // 🔑 Fallback DEV : si rien n’est trouvé, on utilise le token démo
+  const token = storedToken || envToken || "demo-user-123";
+
+  headers["Authorization"] = `Bearer ${token}`;
   return headers;
 }
 
