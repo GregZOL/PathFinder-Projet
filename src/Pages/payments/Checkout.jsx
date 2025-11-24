@@ -43,10 +43,10 @@ export default function Checkout() {
     if (e) setEmail(e);
   }, []);
 
-  const [holder, setHolder] = useState("");
-  const [number, setNumber] = useState("");
-  const [exp, setExp] = useState("");
-  const [cvv, setCvv] = useState("");
+  const [holder, setHolder] = useState("Gregoire Louis");
+  const [number, setNumber] = useState("1234567891098765");
+  const [exp, setExp] = useState("11/30");
+  const [cvv, setCvv] = useState("123");
   const [error, setError] = useState(null);
   const [paying, setPaying] = useState(false);
 

@@ -893,19 +893,40 @@ const companyTypes =
   };
 
 
-  const timelineSteps = [
-    formationInitStep,
-    formationChoisieStep,
-    ...(hasStageOrAlt ? [] : [genericStageStep]), // on enlève l'étape générique dès qu'il y a un stage/alt
-    ...stageCompanySteps,
-    ...altCompanySteps,
-    freelanceStep,
-    juniorStep,
-    ...juniorCompanySteps,
-    monteeStep,
-    ...interCompanySteps,
-    seniorStep,
-  ];
+    const timelineSteps = (() => {
+    // 1) Timeline envoyée par le backend (prioritaire)
+    const backendTimeline = journeyData?.job?.timeline || job?.timeline;
+
+    if (Array.isArray(backendTimeline) && backendTimeline.length > 0) {
+      return backendTimeline.map((step, index) => ({
+        key: step.id || `tl-${index}`,
+        title: step.title,
+        subtitle: step.subtitle,
+        right: step.duration,
+        // on réutilise directement le champ "color" du back
+        dot: step.color || "orange",
+        // optionnel : si plus tard tu ajoutes des badges côté n8n
+        badge: step.badge || null,
+        badgeTone: step.badgeTone || (step.badge ? "green" : undefined),
+      }));
+    }
+
+    // 2) Fallback : ancienne timeline locale (si pas de timeline côté back)
+    return [
+      formationInitStep,
+      formationChoisieStep,
+      ...(hasStageOrAlt ? [] : [genericStageStep]),
+      ...stageCompanySteps,
+      ...altCompanySteps,
+      freelanceStep,
+      juniorStep,
+      ...juniorCompanySteps,
+      monteeStep,
+      ...interCompanySteps,
+      seniorStep,
+    ];
+  })();
+
 
   /* ------------ application des filtres formations ------------ */
 

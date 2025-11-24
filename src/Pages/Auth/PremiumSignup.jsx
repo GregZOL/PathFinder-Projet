@@ -27,10 +27,10 @@ function LockIcon() {
 export default function PremiumSignup() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirm: "",
+    name: "Grégoire Louis",
+    email: "Pathfinder@greatfuture.dot",
+    password: "12345678",
+    confirm: "12345678",
   });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
