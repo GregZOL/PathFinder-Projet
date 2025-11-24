@@ -1,9 +1,13 @@
 // src/Pages/tests/Results.jsx
+// Page d'affichage des résultats du test complet.
+
+import React, { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useMemo, useState } from "react";
-import jsPDF from "jspdf"; // 👉 pense à faire: npm install jspdf
+import jsPDF from "jspdf";
+import TrainingCard from "../../components/parcours/TrainingCard.jsx";
 
 /* ------------------ Helpers d'état "auth/premium" ------------------ */
+
 function getAuthState() {
   const isPremium = localStorage.getItem("pf.premium") === "1";
   const isLoggedIn =
@@ -13,7 +17,8 @@ function getAuthState() {
   return { isLoggedIn, isPremium };
 }
 
-/* ---------------------- Axes & scoring (démo) ---------------------- */
+/* ---------------------- Axes & scoring (fallback legacy) ---------------------- */
+
 const AXES = {
   E: "EI",
   I: "EI",
@@ -28,6 +33,7 @@ const AXES = {
   PRACT: "LP",
   CONC: "LP",
 };
+
 const LEFT = {
   EI: "E",
   SN: "S",
@@ -44,6 +50,7 @@ const RIGHT = {
   MO: "M",
   LP: "CONC",
 };
+
 const SPAN = 6;
 
 function axisScoresFromLocalStorage() {
@@ -67,11 +74,13 @@ function axisScoresFromLocalStorage() {
   });
   return s;
 }
-function toward10(axisValue, wantsLeft) {
+
+function toward10(axisValue = 0, wantsLeft) {
   const signed = wantsLeft ? axisValue : -axisValue;
   const pct = Math.min(1, Math.max(0, (signed + SPAN) / (2 * SPAN)));
   return Math.round(pct * 100) / 10;
 }
+
 function headlineProfileType(s) {
   const e = s.EI,
     t = s.TF,
@@ -84,7 +93,8 @@ function headlineProfileType(s) {
   return "Profil polyvalent";
 }
 
-/* ------------------------ Données métiers (démo) ------------------------ */
+/* ------------------------ Données métiers (fallback) ------------------------ */
+
 const ALL_JOBS = [
   {
     id: "fullstack",
@@ -200,6 +210,34 @@ const ALL_JOBS = [
   },
 ];
 
+/* ------------------------------ Utils backend ------------------------------ */
+
+function normalizeResult(raw) {
+  if (!raw) return null;
+
+  if (raw.data) {
+    return normalizeResult(raw.data);
+  }
+
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) return null;
+
+    let first = raw[0];
+
+    if (Array.isArray(first)) {
+      first = first[0] || null;
+    }
+
+    if (first && typeof first === "object" && first.json) {
+      return first.json;
+    }
+
+    return first;
+  }
+
+  return raw;
+}
+
 /* ------------------------------ Icons ------------------------------ */
 
 function CheckIcon() {
@@ -227,8 +265,6 @@ function DownloadIcon() {
     </svg>
   );
 }
-
-/* Icônes réseaux pour la modale */
 
 function TikTokIcon() {
   return (
@@ -279,6 +315,8 @@ export default function ResultsPage() {
   const { isLoggedIn, isPremium: localPremium } = getAuthState();
   const [showShare, setShowShare] = useState(false);
 
+  /* 1. Récupération & normalisation du résultat backend */
+
   const storedResult = useMemo(() => {
     try {
       return JSON.parse(localStorage.getItem("pf.results.mbti") || "null");
@@ -287,7 +325,14 @@ export default function ResultsPage() {
     }
   }, []);
 
-  const backendResult = location.state?.result || storedResult || null;
+  const backendResult =
+    normalizeResult(location.state?.result) ||
+    normalizeResult(storedResult) ||
+    null;
+
+  console.log("RESULTS PAGE - backendResult", backendResult);
+
+  /* 2. Extraction des champs backend */
 
   const backendPremium =
     backendResult?.hasPaid ??
@@ -301,22 +346,29 @@ export default function ResultsPage() {
 
   const mbtiCode =
     backendResult?.mbtiCode || backendResult?.personalityType?.code || null;
+
   const freeSummary =
     backendResult?.personalityType?.description ||
     backendResult?.personalityType?.summary ||
     backendResult?.freeSummary ||
     "";
+
   const careersFromBackend =
     backendResult?.recommendedJobs || backendResult?.careers || null;
+
   const axesFromBackend =
     backendResult?.axes || backendResult?.profile?.axes || null;
+
   const competencesFromBackend =
     backendResult?.competences ||
     backendResult?.profile?.competences ||
     backendResult?.profileSnapshot?.skills ||
-    null;
+    [];
 
-  /* --- Calculs profil : priorité aux données du backend --- */
+  console.log("RESULTS PAGE - competencesFromBackend", competencesFromBackend);
+
+  /* 3. Calculs profil */
+
   const axes = useMemo(() => {
     if (axesFromBackend && typeof axesFromBackend === "object") {
       return axesFromBackend;
@@ -335,14 +387,22 @@ export default function ResultsPage() {
         communication: "bg-blue-600",
         creativite: "bg-pink-500",
         leadership: "bg-amber-600",
+        empathie: "bg-rose-500",
+        adaptabilite: "bg-indigo-500",
       };
 
-      return competencesFromBackend.map((c, idx) => ({
-        key: c.key || c.id || `comp-${idx}`,
-        name: c.name || c.label || "Compétence",
-        color: colorByKey[c.key] || colorByKey[c.id] || "bg-gray-400",
-        score: Math.round((c.score ?? c.value ?? 0) * 10) / 10,
-      }));
+      return competencesFromBackend.map((c, idx) => {
+        const rawScore = c.score ?? c.value ?? 0;
+        const normalizedScore = Math.round(rawScore * 10) / 10;
+
+        const colorKey = c.key || c.id;
+        return {
+          key: c.key || c.id || `comp-${idx}`,
+          name: c.name || c.label || "Compétence",
+          color: (colorKey && colorByKey[colorKey]) || "bg-gray-400",
+          score: normalizedScore,
+        };
+      });
     }
 
     const data = [
@@ -382,15 +442,19 @@ export default function ResultsPage() {
           0.6 * toward10(axes.EI, true) + 0.4 * toward10(axes.TF, true),
       },
     ].map((x) => ({ ...x, score: Math.round(x.score * 10) / 10 }));
+
     return data;
   }, [axes, competencesFromBackend]);
 
   const computedHeadline = headlineProfileType(axes);
+
   const personalityLabel =
     backendResult?.personalityType?.title ||
     backendResult?.personalityType?.name ||
     mbtiCode;
+
   const headline = personalityLabel || computedHeadline;
+
   const personalityDescription =
     backendResult?.personalityType?.description ||
     backendResult?.personalityType?.summary ||
@@ -419,6 +483,8 @@ export default function ResultsPage() {
       label: "Type d’intelligence",
       description: "Dominante cognitive détectée par le test.",
     };
+
+  /* 4. Métiers & formations */
 
   const jobs = useMemo(() => {
     let mapped = [];
@@ -483,10 +549,13 @@ export default function ResultsPage() {
           [t.city, t.country].filter(Boolean).join(" – ") ||
           "",
         admission: t.admission || t.admissionConditions || t.entry || "",
+        description: t.description || t.desc || "",
       }));
     }
     return [];
   }, [backendResult]);
+
+  /* 5. Actions (restart, pay, PDF, share) */
 
   function restart() {
     try {
@@ -503,22 +572,18 @@ export default function ResultsPage() {
     }
   }
 
-  // 👉 Génération d’un PDF simple avec jsPDF
   function handleDownloadPDF() {
     const doc = new jsPDF();
     let y = 15;
 
-    // Titre
     doc.setFontSize(14);
     doc.text("Résultats du test PathFinder", 105, y, { align: "center" });
     y += 8;
 
-    // Profil principal
     doc.setFontSize(11);
     doc.text(`Profil principal : ${headline}`, 10, y);
     y += 8;
 
-    // Compétences
     doc.setFontSize(12);
     doc.text("Ton profil en un coup d’œil", 10, y);
     y += 6;
@@ -530,7 +595,6 @@ export default function ResultsPage() {
     });
 
     y += 4;
-    // Métiers
     doc.setFontSize(12);
     doc.text("Métiers recommandés", 10, y);
     y += 6;
@@ -565,6 +629,8 @@ export default function ResultsPage() {
     }
   }
 
+  /* 6. Rendu UI */
+
   return (
     <div className="min-h-screen bg-[#fffdfb]">
       {/* Topbar simple */}
@@ -579,7 +645,6 @@ export default function ResultsPage() {
         <div className="flex items-center gap-3">
           <div className="text-sm font-medium">Résultats du test</div>
           <div className="flex items-center gap-2">
-            {/* Télécharger PDF */}
             <button
               onClick={handleDownloadPDF}
               className="h-8 w-8 rounded-xl bg-white border border-gray-200 grid place-items-center shadow-sm hover:bg-gray-50"
@@ -588,7 +653,6 @@ export default function ResultsPage() {
               <DownloadIcon />
             </button>
 
-            {/* Partager (texte) */}
             <button
               onClick={() => setShowShare(true)}
               className="h-8 px-3 rounded-xl bg-white border border-gray-200 text-xs font-medium text-gray-800 shadow-sm hover:bg-gray-50"
@@ -677,22 +741,30 @@ export default function ResultsPage() {
             <div className="rounded-xl bg-blue-50 p-4">
               <div className="text-sm text-gray-500">Force</div>
               <div className="font-medium">{mainStrength.label}</div>
-              <p className="mt-1 text-sm text-gray-700">{mainStrength.description}</p>
+              <p className="mt-1 text-sm text-gray-700">
+                {mainStrength.description}
+              </p>
             </div>
             <div className="rounded-xl bg-green-50 p-4">
               <div className="text-sm text-gray-500">Style</div>
               <div className="font-medium">{mainStyle.label}</div>
-              <p className="mt-1 text-sm text-gray-700">{mainStyle.description}</p>
+              <p className="mt-1 text-sm text-gray-700">
+                {mainStyle.description}
+              </p>
             </div>
             <div className="rounded-xl bg-indigo-50 p-4">
               <div className="text-sm text-gray-500">Motivation</div>
               <div className="font-medium">{mainMotivation.label}</div>
-              <p className="mt-1 text-sm text-gray-700">{mainMotivation.description}</p>
+              <p className="mt-1 text-sm text-gray-700">
+                {mainMotivation.description}
+              </p>
             </div>
             <div className="rounded-xl bg-amber-50 p-4">
               <div className="text-sm text-gray-500">Type d’intelligence</div>
               <div className="font-medium">{mainIntelligence.label}</div>
-              <p className="mt-1 text-sm text-gray-700">{mainIntelligence.description}</p>
+              <p className="mt-1 text-sm text-gray-700">
+                {mainIntelligence.description}
+              </p>
             </div>
           </div>
         </section>
@@ -831,7 +903,10 @@ export default function ResultsPage() {
                       <div className="mt-4">
                         <Link
                           to={`/parcours/${j.id}`}
-                          state={{ job: j, sessionId: backendResult?.sessionId || null }}
+                          state={{
+                            job: j,
+                            sessionId: backendResult?.sessionId || null,
+                          }}
                           className="inline-flex items-center justify-center w-full md:w-auto rounded-xl border px-4 py-2 hover:bg-indigo-50"
                         >
                           Voir le parcours détaillé →
@@ -854,40 +929,37 @@ export default function ResultsPage() {
           )}
         </section>
 
+        {/* Formations avec TrainingCard */}
         {hasPremiumAccess && trainings.length > 0 && (
           <section className="mt-8 rounded-2xl border bg-white p-6">
             <div className="font-semibold text-gray-900">
               Formations disponibles
             </div>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              {trainings.map((t) => (
-                <div key={t.id} className="rounded-xl border bg-white p-4">
-                  <div className="text-xs uppercase tracking-wide text-gray-500">
-                    {t.type}
-                  </div>
-                  <div className="text-lg font-semibold mt-1">{t.title}</div>
-                  <div className="text-sm text-gray-700">{t.school}</div>
+              {trainings.map((t, idx) => {
+                const relatedJob = jobs[idx];
 
-                  <div className="mt-3 grid grid-cols-2 gap-3 text-sm text-gray-700">
-                    <div className="flex items-center gap-2">
-                      <span>⏳</span>
-                      <span>{t.duration || "Durée non fournie"}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span>💶</span>
-                      <span>{t.cost || "Tarif à préciser"}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span>📍</span>
-                      <span>{t.location || "Lieu à préciser"}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span>📝</span>
-                      <span>{t.admission || "Admission à préciser"}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                const stats =
+                  relatedJob?.stats?.hiringGrowthPercentYearOverYear != null
+                    ? {
+                        label: "Croissance",
+                        subtitle: `Évolution des besoins sur le métier ${
+                          relatedJob.title || relatedJob.name
+                        }`,
+                        percent: Math.round(
+                          relatedJob.stats.hiringGrowthPercentYearOverYear
+                        ),
+                      }
+                    : null;
+
+                return (
+                  <TrainingCard
+                    key={t.id}
+                    training={t}
+                    stats={stats}
+                  />
+                );
+              })}
             </div>
           </section>
         )}
@@ -947,11 +1019,9 @@ export default function ResultsPage() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <a
                 href={`https://www.tiktok.com`}
-                  
-                
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-2 rounded-xl bg-black px-4 py-3 text-white hover:bg-[#1666d1]"
+                className="flex items-center gap-2 rounded-xl bg-black px-4 py-3 text-white hover:bg-black/80"
               >
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
                   <TikTokIcon />

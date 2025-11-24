@@ -14,6 +14,9 @@ export default function AnalyzePersonality() {
   );
   const [error, setError] = useState(null);
 
+  console.log("ANALYZE PAGE - sessionId:", sessionId);
+  console.log("ANALYZE PAGE - answers length:", Array.isArray(answers) ? answers.length : "pas un tableau");
+
   useEffect(() => {
     if (status !== "loading") return;
 
@@ -39,7 +42,12 @@ export default function AnalyzePersonality() {
         setStatus("loading");
         setError(null);
 
+        console.log("ANALYZE PAGE - appel API submitMbtiTest...", { sessionId, answers });
+
         const result = await submitMbtiTest({ sessionId, answers });
+
+        console.log("ANALYZE PAGE - résultat API:", result);
+
         if (cancelled) return;
 
         try {
@@ -51,7 +59,9 @@ export default function AnalyzePersonality() {
         navigate("/tests/complet/resultats", { state: { result } });
       } catch (err) {
         if (cancelled) return;
+
         console.error("Erreur analyse MBTI:", err);
+        
         setError(
           err?.message ||
             "Une erreur est survenue lors de l’analyse de ton profil."

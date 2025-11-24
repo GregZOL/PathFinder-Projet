@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { fetchCompanyTypes, fetchJourneyByJob } from "../../api/pathfinderApi";
 import { defaultSteps } from "./parcoursDefaults";
+import TrainingCard from "../../components/parcours/TrainingCard.jsx";
 
 // Timeline de fallback inspirée du HTML fourni quand le backend n'envoie pas de formations.
 const fallbackTimeline = [
@@ -68,7 +69,9 @@ function useSessionId(location) {
 
   const fromStorage = (() => {
     try {
-      const stored = JSON.parse(localStorage.getItem("pf.results.mbti") || "null");
+      const stored = JSON.parse(
+        localStorage.getItem("pf.results.mbti") || "null"
+      );
       return stored?.sessionId || stored?.sessionExtId || null;
     } catch {
       return null;
@@ -110,6 +113,9 @@ export default function ParcoursJob() {
           sessionId,
           jobId: jobSlug,
         });
+
+        console.log("PARCOURS JOB - réponse backend :", res);
+
         if (cancelled) return;
         setJourney(res);
       } catch (e) {
@@ -154,22 +160,61 @@ export default function ParcoursJob() {
   const job = journey?.job || {};
   const stats = journey?.stats || {};
 
-  const formations = Array.isArray(job.formations) ? job.formations : [];
+  // 1) On récupère les formations depuis différentes clés possibles du backend
+  const formationsRaw = Array.isArray(journey?.formations)
+    ? journey.formations
+    : Array.isArray(journey?.trainings)
+    ? journey.trainings
+    : Array.isArray(job.formations)
+    ? job.formations
+    : [];
+
+  // 2) On les normalise dans un format compatible avec <TrainingCard />
+  const formations = formationsRaw.map((f, idx) => ({
+    id: f.id || f.slug || `formation-${idx}`,
+    // Titre affiché
+    title: f.title || f.name || f.program || "Formation",
+    // Établissement
+    school: f.school || f.institution || "",
+    // Type de programme (Bootcamp, Université, etc.)
+    type: f.type || f.kind || "Formation",
+    // Durée
+    duration: f.duration || f.length || f.durationMonths || "",
+    // Coût
+    cost: f.cost || f.tuition || f.price || "",
+    // Localisation
+    location:
+      f.location || [f.city, f.country].filter(Boolean).join(" – ") || "",
+    // Conditions d'admission
+    admission: f.admission || f.admissionConditions || f.entry || "",
+    // Description
+    description:
+      f.description ||
+      f.desc ||
+      `Programme ${f.type || f.kind || ""} proposé par ${
+        f.school || f.institution || "un établissement"
+      }.`,
+    // On garde aussi des champs bruts pour la timeline & stats
+    kind: f.kind,
+    marketStat: f.marketStat || null,
+  }));
 
   const steps = useMemo(() => {
     if (formations.length > 0) {
       return formations.map((f, idx) => {
-        const infoLine = [f.kind || f.type, f.location, f.admission].filter(Boolean).join(" · ");
-        const subtitle = f.desc || infoLine || "Formation recommandée";
-        const duration = f.duration || f.length || "";
-        const tag = f.kind || f.type || null;
+        const infoLine = [f.type, f.location, f.admission]
+          .filter(Boolean)
+          .join(" · ");
+        const subtitle = f.description || infoLine || "Formation recommandée";
+        const duration = f.duration || "";
+        const tag = f.type || null;
         const market = f.marketStat || null;
         // alternance des couleurs pour rester proche de l'UI fournie
         const colors = ["orange", "green", "blue"];
         const color = colors[idx % colors.length];
         return {
           id: f.id || `formation-${idx}`,
-          title: f.name || f.title || "Formation",
+          title: f.title || "Formation",
           subtitle,
           duration,
           color,
@@ -351,100 +396,30 @@ export default function ParcoursJob() {
                   Sélectionne la formation qui correspond le mieux à ton projet
                 </p>
 
-                <div className="mt-4 space-y-6">
-                  {formations.map((f) => (
-                    <div
-                      key={f.id || f.name}
-                      className="rounded-2xl border-2 border-orange-300 bg-orange-50/40 p-0 overflow-hidden"
-                    >
-                      <div className="p-5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2">
-                            <div className="text-lg font-semibold">
-                              {f.name || f.title}
-                            </div>
-                          </div>
-                        </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  {formations.map((f, idx) => {
+                    const stats =
+                      f.marketStat && typeof f.marketStat === "object"
+                        ? {
+                            label: f.marketStat.trend || "Croissance",
+                            subtitle:
+                              f.marketStat.label ||
+                              "Opportunités après cette formation",
+                            percent:
+                              typeof f.marketStat.pct === "number"
+                                ? f.marketStat.pct
+                                : 28,
+                          }
+                        : null;
 
-                        <div className="mt-2 inline-flex items-center gap-2">
-                          <span className="rounded-full px-2 py-0.5 text-xs bg-gray-100 text-gray-800">
-                            {f.kind || f.type || "Formation"}
-                          </span>
-                        </div>
-
-                        <p className="mt-3 text-gray-700">
-                          {f.desc ||
-                            `Programme ${f.kind || f.type || ""} proposé par ${
-                              f.school || f.institution || "un établissement"
-                            }. Lieu : ${f.location || "À préciser"}. Admission : ${
-                              f.admission || "À préciser"
-                            }.`}
-                        </p>
-
-                        <div className="grid md:grid-cols-2 gap-6 mt-6">
-                          <div>
-                            <div className="text-sm text-gray-500">Durée</div>
-                            <div className="font-medium">
-                              {f.duration || "À préciser"}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-sm text-gray-500">Coût</div>
-                            <div className="font-medium">
-                              {f.cost || "À préciser"}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-sm text-gray-500">
-                              Localisation
-                            </div>
-                            <div className="font-medium">
-                              {f.location || "À préciser"}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-sm text-gray-500">
-                              Admission
-                            </div>
-                            <div className="font-medium">
-                              {f.admission || "À préciser"}
-                            </div>
-                          </div>
-                        </div>
-
-                        {f.marketStat && (
-                          <div className="mt-6 rounded-xl bg-indigo-50 p-4">
-                            <div className="flex items-center justify-between">
-                              <div className="font-medium text-indigo-900">
-                                Statistiques du marché
-                              </div>
-                              <span className="rounded-full bg-white/60 px-2 py-0.5 text-xs">
-                                {f.marketStat.trend || "—"}
-                              </span>
-                            </div>
-                            <div className="mt-2 text-sm text-indigo-900/90">
-                              {f.marketStat.label}
-                            </div>
-                            <div className="mt-2 h-2 w-full rounded-full bg-gray-200 overflow-hidden">
-                              <div
-                                className="h-2 bg-blue-600"
-                                style={{ width: `${f.marketStat.pct || 0}%` }}
-                              />
-                            </div>
-                            <div className="text-right text-xs text-indigo-900/70 mt-1">
-                              {f.marketStat.pct ?? 0}%
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="px-5 pb-5">
-                        <button className="w-full rounded-xl border border-blue-500 text-blue-600 py-3 font-medium bg-white hover:bg-blue-50">
-                          Sélectionner
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    return (
+                      <TrainingCard
+                        key={f.id || idx}
+                        training={f}
+                        stats={stats}
+                      />
+                    );
+                  })}
                 </div>
               </section>
             ) : (
