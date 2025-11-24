@@ -168,7 +168,7 @@ export default function FullTest() {
 
   // Pop-up email
   const [showEmailModal, setShowEmailModal] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("pathfinder@ifoundit.lost");
   const [emailError, setEmailError] = useState("");
 
   // Gestion de la session backend (n8n)
@@ -548,6 +548,7 @@ export default function FullTest() {
               <input
                 type="email"
                 className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                defaultValue="pathfinder@ifoundit.lost"
                 placeholder="ton.email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

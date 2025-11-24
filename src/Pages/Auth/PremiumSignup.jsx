@@ -29,8 +29,8 @@ export default function PremiumSignup() {
   const [form, setForm] = useState({
     name: "Grégoire Louis",
     email: "Pathfinder@greatfuture.dot",
-    password: "12345678",
-    confirm: "12345678",
+    password: "Pathfinder123",
+    confirm: "Pathfinder123",
   });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);

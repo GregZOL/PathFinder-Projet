@@ -210,6 +210,21 @@ const ALL_JOBS = [
   },
 ];
 
+
+/* couleur des barres de compétences */
+const COMPETENCE_BAR_COLORS = [
+  "bg-emerald-500",
+  "bg-rose-500",
+  "bg-indigo-500",
+  "bg-amber-500",
+  "bg-pink-500",
+  "bg-blue-500",
+  "bg-orange-500",
+  "bg-lime-500",
+  "bg-teal-500",
+  "bg-fuchsia-500",
+];
+
 /* ------------------------------ Utils backend ------------------------------ */
 
 function normalizeResult(raw) {
@@ -375,6 +390,17 @@ export default function ResultsPage() {
     }
     return axisScoresFromLocalStorage();
   }, [axesFromBackend]);
+  const COMPETENCE_BAR_COLORS = [
+    "bg-emerald-500",
+    "bg-rose-500",
+    "bg-indigo-500",
+    "bg-amber-500",
+    "bg-pink-500",
+    "bg-blue-500",
+    "bg-orange-500",
+    "bg-lime-500",
+    "bg-teal-500",
+  ];
 
   const competences = useMemo(() => {
     if (
@@ -384,11 +410,15 @@ export default function ResultsPage() {
       const colorByKey = {
         technique: "bg-emerald-500",
         analyse: "bg-violet-500",
-        communication: "bg-blue-600",
+        communication: "bg-blue-500",
         creativite: "bg-pink-500",
-        leadership: "bg-amber-600",
+        leadership: "bg-amber-500",
         empathie: "bg-rose-500",
         adaptabilite: "bg-indigo-500",
+
+      // 👉 nouveaux keys qui étaient gris :
+        autonomie: "bg-cyan-500",
+        organisation: "bg-orange-500",
       };
 
       return competencesFromBackend.map((c, idx) => {
@@ -396,55 +426,60 @@ export default function ResultsPage() {
         const normalizedScore = Math.round(rawScore * 10) / 10;
 
         const colorKey = c.key || c.id;
-        return {
-          key: c.key || c.id || `comp-${idx}`,
-          name: c.name || c.label || "Compétence",
-          color: (colorKey && colorByKey[colorKey]) || "bg-gray-400",
-          score: normalizedScore,
-        };
-      });
-    }
+        const fallbackColor =
+          COMPETENCE_BAR_COLORS[idx % COMPETENCE_BAR_COLORS.length];
 
-    const data = [
-      {
-        key: "technique",
-        name: "Technique",
-        color: "bg-emerald-500",
-        score:
-          0.6 * toward10(axes.SN, true) + 0.4 * toward10(axes.LP, true),
-      },
-      {
-        key: "analyse",
-        name: "Analyse",
-        color: "bg-violet-500",
-        score:
-          0.6 * toward10(axes.TF, true) + 0.4 * toward10(axes.SN, true),
-      },
-      {
-        key: "communication",
-        name: "Communication",
-        color: "bg-blue-600",
-        score:
-          0.5 * toward10(axes.EI, true) + 0.5 * toward10(axes.TF, false),
-      },
-      {
-        key: "creativite",
-        name: "Créativité",
-        color: "bg-pink-500",
-        score:
-          0.7 * toward10(axes.SN, false) + 0.3 * toward10(axes.LP, false),
-      },
-      {
-        key: "leadership",
-        name: "Leadership",
-        color: "bg-amber-600",
-        score:
-          0.6 * toward10(axes.EI, true) + 0.4 * toward10(axes.TF, true),
-      },
-    ].map((x) => ({ ...x, score: Math.round(x.score * 10) / 10 }));
+      return {
+        key: c.key || c.id || `comp-${idx}`,
+        name: c.name || c.label || "Compétence",
+        // ❌ plus jamais de gris :
+        color: (colorKey && colorByKey[colorKey]) || fallbackColor,
+        score: normalizedScore,
+      };
+    });
+  }
 
-    return data;
-  }, [axes, competencesFromBackend]);
+  // Fallback local si pas de backend
+  const data = [
+    {
+      key: "technique",
+      name: "Technique",
+      score:
+        0.6 * toward10(axes.SN, true) + 0.4 * toward10(axes.LP, true),
+    },
+    {
+      key: "analyse",
+      name: "Analyse",
+      score:
+        0.6 * toward10(axes.TF, true) + 0.4 * toward10(axes.SN, true),
+    },
+    {
+      key: "communication",
+      name: "Communication",
+      score:
+        0.5 * toward10(axes.EI, true) + 0.5 * toward10(axes.TF, false),
+    },
+    {
+      key: "creativite",
+      name: "Créativité",
+      score:
+        0.7 * toward10(axes.SN, false) + 0.3 * toward10(axes.LP, false),
+    },
+    {
+      key: "leadership",
+      name: "Leadership",
+      score:
+        0.6 * toward10(axes.EI, true) + 0.4 * toward10(axes.TF, true),
+    },
+  ].map((x, idx) => ({
+    ...x,
+    score: Math.round(x.score * 10) / 10,
+    color: COMPETENCE_BAR_COLORS[idx % COMPETENCE_BAR_COLORS.length],
+  }));
+
+  return data;
+}, [axes, competencesFromBackend]);
+
 
   const computedHeadline = headlineProfileType(axes);
 
@@ -694,30 +729,33 @@ export default function ResultsPage() {
         )}
 
         {/* Profil skills */}
-        <section className="mt-8 rounded-2xl border bg-white p-6">
-          <div className="font-semibold text-gray-900">
-            Ton profil en un coup d’œil
-          </div>
-          <div className="mt-4 space-y-4">
-            {competences.map((c) => {
-              const pct = Math.round((c.score / 10) * 100);
-              return (
-                <div key={c.key}>
-                  <div className="flex items-center justify-between text-sm text-gray-800">
-                    <span>{c.name}</span>
-                    <span className="text-gray-500">{pct}%</span>
-                  </div>
-                  <div className="mt-2 h-3 w-full rounded-full bg-gray-100 overflow-hidden">
-                    <div
-                      className={`h-3 rounded-full ${c.color}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
+      <section className="mt-8 rounded-2xl border bg-white p-6">
+        <div className="font-semibold text-gray-900">
+          Ton profil en un coup d’œil
+        </div>
+        <div className="mt-4 space-y-4">
+          {competences.map((c, idx) => {
+            const pct = Math.round((c.score / 10) * 100);
+            const colorClass = COMPETENCE_BAR_COLORS[idx % COMPETENCE_BAR_COLORS.length];
+
+            return (
+              <div key={c.key}>
+                <div className="flex items-center justify-between text-sm text-gray-800">
+                  <span>{c.name}</span>
+                  <span className="text-gray-500">{pct}%</span>
                 </div>
-              );
-            })}
-          </div>
-        </section>
+                <div className="mt-2 h-3 w-full rounded-full bg-gray-100 overflow-hidden">
+                  <div
+                    className={`h-3 rounded-full ${colorClass}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
 
         {/* Type de personnalité */}
         <section className="mt-8 rounded-2xl border bg-white p-6">

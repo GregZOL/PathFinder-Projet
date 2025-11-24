@@ -12,20 +12,17 @@ function mapTrainingsToFormations(trainings = []) {
     kind: t.type, // ex: "BUT", "BTS", "Licence"
     name: t.title, // nom de la formation
     desc: `Programme ${t.type} proposé par ${t.school}. Lieu : ${t.location}. Admission : ${t.admission}.`,
-    duration: t.duration,         // ex: "2 ans"
-    cost: t.cost,                 // ex: "0–1000€/an"
-    location: t.location,         // ex: "France (grandes villes)"
-    admission: t.admission,       // ex: "Parcoursup"
-
-    // petit habillage stats (on pourrait aussi le faire générer par l'IA plus tard)
+    duration: t.duration,
+    cost: t.cost,
+    location: t.location,
+    admission: t.admission,
     marketStat: {
       label: "Professionnels en poste issus de cette formation",
-      pct: 15 + ((index * 7) % 50), // juste pour répartir visuellement
+      pct: 15 + ((index * 7) % 50),
       trend: "Croissance",
     },
   }));
 }
-
 
 // Formations “tech / digital”
 const TECH_FORMATIONS = [
@@ -418,7 +415,6 @@ const Check = () => (
 
 /* ------------------- Helpers pour les filtres ------------------- */
 
-// Convertit une chaîne de coût en nombre annuel approximatif
 function parseCostToYearlyNumber(costStr) {
   if (!costStr) return Infinity;
   const lower = costStr.toLowerCase();
@@ -432,9 +428,9 @@ function parseCostToYearlyNumber(costStr) {
   const value = Number(raw || "0");
 
   if (lower.includes("mois")) {
-    return value * 12; // coût mensuel → annuel
+    return value * 12;
   }
-  return value; // coût annuel ou unique
+  return value;
 }
 
 /* ------------------------- Page principale ------------------------- */
@@ -455,11 +451,10 @@ export default function CareerPath() {
     }
   }, []);
 
-const trainingsFromMbti = useMemo(
-  () => storedResult?.trainings || [],
-  [storedResult]
-);
-
+  const trainingsFromMbti = useMemo(
+    () => storedResult?.trainings || [],
+    [storedResult]
+  );
 
   const resultJobs = useMemo(
     () =>
@@ -499,7 +494,7 @@ const trainingsFromMbti = useMemo(
   const storageKey = `pf.path.${jobId}`;
   const [selectedFormationId, setSelectedFormationId] = useState(null);
   const [validatedFormationId, setValidatedFormationId] = useState(null);
-  const [steps, setSteps] = useState([]); // { companyTypeId, step }
+  const [steps, setSteps] = useState([]);
   const [lastSavedAt, setLastSavedAt] = useState(null);
 
   // Filtres
@@ -529,7 +524,6 @@ const trainingsFromMbti = useMemo(
           Array.isArray(saved.validatedFormationIds) &&
           saved.validatedFormationIds.length > 0
         ) {
-          // compat ancienne version
           setValidatedFormationId(saved.validatedFormationIds[0]);
         }
         setSteps(saved.steps || []);
@@ -538,6 +532,7 @@ const trainingsFromMbti = useMemo(
     } catch {}
   }, [job, storageKey]);
 
+  // 🔥 Appel backend pour récupérer le vrai job + timeline
   useEffect(() => {
     if (!sessionId || !jobId) return;
     let cancelled = false;
@@ -549,6 +544,8 @@ const trainingsFromMbti = useMemo(
         const res = await fetchJourneyByJob({ sessionId, jobId });
         if (cancelled) return;
         setJourneyData(res);
+
+        // ➜ on fusionne le job backend avec le job actuel
         if (res?.job) {
           setJob((prev) => ({ ...(prev || {}), ...res.job }));
         }
@@ -576,7 +573,6 @@ const trainingsFromMbti = useMemo(
     setToast("Étape ajoutée à ton parcours");
   }
 
-  // Modifier une étape (stage/alt/junior/inter)
   function updateStep(stepIndex, newStep) {
     setSteps((prev) =>
       prev.map((s, idx) => (idx === stepIndex ? { ...s, step: newStep } : s))
@@ -584,19 +580,16 @@ const trainingsFromMbti = useMemo(
     setToast("Étape mise à jour");
   }
 
-  // Supprimer une étape
   function deleteStep(stepIndex) {
     setSteps((prev) => prev.filter((_, idx) => idx !== stepIndex));
     setToast("Étape supprimée");
   }
 
-  // Sélectionner une formation (mais pas encore "validée")
   function selectFormation(id) {
     setSelectedFormationId(id);
     setToast("Formation sélectionnée, tu peux maintenant la valider");
   }
 
-  // Valider la formation sélectionnée (une seule formation possible)
   function validateFormation(id) {
     setValidatedFormationId(id);
     setToast("Formation validée dans ton parcours");
@@ -624,7 +617,6 @@ const trainingsFromMbti = useMemo(
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Si on n'a toujours pas de job, on affiche l'écran d'erreur
   if (!job) {
     return (
       <div className="max-w-3xl mx-auto">
@@ -641,33 +633,26 @@ const trainingsFromMbti = useMemo(
     );
   }
 
-  // Défauts de secours si le backend ne renvoie pas formations / companyTypes
-  // 1) formations envoyées par le backend journeys/by-job
+  // formations pour ce métier
   const formationsForJob = useMemo(() => {
-  // Priorité 1 : /api/journeys/by-job → res.job.formations
     if (journeyData?.job?.formations && journeyData.job.formations.length > 0) {
       return journeyData.job.formations;
     }
 
-  // Priorité 2 : trainings IA renvoyés par /api/tests/mbti/submit
     if (trainingsFromMbti && trainingsFromMbti.length > 0) {
       return mapTrainingsToFormations(trainingsFromMbti);
     }
 
-  // ❌ PLUS DE FALLBACK ÉCOLE 42 / WAGON / etc.
-  // Si le backend ne renvoie rien, on affiche simplement “Aucune formation”
     return [];
   }, [journeyData, trainingsFromMbti]);
 
-
-const companyTypes =
-  journeyData?.job?.companyTypes?.length
-    ? journeyData.job.companyTypes
-    : job.companyTypes ||
-      (jobFromResults?.industry?.toLowerCase().includes("data")
-        ? DATA_COMPANY_TYPES
-        : TECH_COMPANY_TYPES);
-
+  const companyTypes =
+    journeyData?.job?.companyTypes?.length
+      ? journeyData.job.companyTypes
+      : job.companyTypes ||
+        (jobFromResults?.industry?.toLowerCase().includes("data")
+          ? DATA_COMPANY_TYPES
+          : TECH_COMPANY_TYPES);
 
   const DURATIONS = {
     formationInit: "2-5 ans",
@@ -685,19 +670,17 @@ const companyTypes =
     { value: "inter", label: "Intermédiaire" },
   ];
 
-  // première formation validée
   const firstValidatedFormation = validatedFormationId
     ? formationsForJob.find((f) => f.id === validatedFormationId)
     : null;
 
-    // 👉 fallback : si rien n'est validé, on prend la première formation du backend
-  const defaultFormation = !firstValidatedFormation && formationsForJob.length > 0
-    ? formationsForJob[0]
-    : null;
+  const defaultFormation =
+    !firstValidatedFormation && formationsForJob.length > 0
+      ? formationsForJob[0]
+      : null;
 
   const mainFormation = firstValidatedFormation || defaultFormation;
 
-  // états dérivés pour les steps (pour les badges "Validé")
   const hasStageOrAlt = steps.some(
     (s) => s.step === "stage" || s.step === "alt"
   );
@@ -707,7 +690,6 @@ const companyTypes =
   const hasJunior = steps.some((s) => s.step === "junior");
   const hasInter = steps.some((s) => s.step === "inter");
 
-  // index rapide par id pour les types d'entreprises
   const companyTypeById = useMemo(() => {
     const map = {};
     companyTypes.forEach((t) => {
@@ -828,21 +810,18 @@ const companyTypes =
   };
 
   const formationChoisieStep = {
-  key: "formationChoisie",
-  title:
-    mainFormation?.name ||
-    "Formation principale recommandée",
-  subtitle: mainFormation
-    ? `${mainFormation.kind || "Formation"} · ${
-        mainFormation.location || "Lieu à préciser"
-      }`
-    : "Formation recommandée pour accéder à ce métier",
-  right: mainFormation?.duration || "Durée à préciser",
-  dot: "green",
-  badge: mainFormation ? (firstValidatedFormation ? "Validé" : "Suggéré") : null,
-  badgeTone: mainFormation && firstValidatedFormation ? "green" : "orange",
-};
-
+    key: "formationChoisie",
+    title: mainFormation?.name || "Formation principale recommandée",
+    subtitle: mainFormation
+      ? `${mainFormation.kind || "Formation"} · ${
+          mainFormation.location || "Lieu à préciser"
+        }`
+      : "Formation recommandée pour accéder à ce métier",
+    right: mainFormation?.duration || "Durée à préciser",
+    dot: "green",
+    badge: mainFormation ? (firstValidatedFormation ? "Validé" : "Suggéré") : null,
+    badgeTone: mainFormation && firstValidatedFormation ? "green" : "orange",
+  };
 
   const genericStageStep = {
     key: "stageAlt",
@@ -885,16 +864,14 @@ const companyTypes =
 
   const seniorStep = {
     key: "senior",
-    title: `${job.title || "Poste"} Senior`,
+    title: `${job.title || job.name || "Poste"} Senior`,
     subtitle: "Leadership technique et mentorat",
     right: DURATIONS.senior,
     dot: "blue",
     badge: null,
   };
 
-
-    const timelineSteps = (() => {
-    // 1) Timeline envoyée par le backend (prioritaire)
+  const timelineSteps = (() => {
     const backendTimeline = journeyData?.job?.timeline || job?.timeline;
 
     if (Array.isArray(backendTimeline) && backendTimeline.length > 0) {
@@ -903,15 +880,12 @@ const companyTypes =
         title: step.title,
         subtitle: step.subtitle,
         right: step.duration,
-        // on réutilise directement le champ "color" du back
         dot: step.color || "orange",
-        // optionnel : si plus tard tu ajoutes des badges côté n8n
         badge: step.badge || null,
         badgeTone: step.badgeTone || (step.badge ? "green" : undefined),
       }));
     }
 
-    // 2) Fallback : ancienne timeline locale (si pas de timeline côté back)
     return [
       formationInitStep,
       formationChoisieStep,
@@ -927,18 +901,13 @@ const companyTypes =
     ];
   })();
 
-
-  /* ------------ application des filtres formations ------------ */
-
   const filteredFormations = useMemo(() => {
     return formationsForJob.filter((f) => {
-      // filtre localisation
       if (locationFilter !== "all") {
         const loc = (f.location || "").toLowerCase();
         if (!loc.includes(locationFilter.toLowerCase())) return false;
       }
 
-      // filtre prix
       const yearly = parseCostToYearlyNumber(f.cost);
 
       if (priceFilter === "lt5k" && !(yearly < 5000)) return false;
@@ -997,7 +966,6 @@ const companyTypes =
     doc.setFillColor(255, 122, 89);
     doc.rect(0, 0, pageWidth, 80, "F");
 
-    // Titre PathFinder
     doc.setFont("helvetica", "bold");
     doc.setFontSize(24);
     doc.setTextColor(255, 255, 255);
@@ -1006,7 +974,6 @@ const companyTypes =
     doc.setFont("helvetica", "normal");
     doc.text("Ton orientation professionnelle personnalisée", marginX, 60);
 
-    // Badge rapport
     const badgeWidth = 160;
     doc.setFillColor(255, 185, 145);
     doc.roundedRect(
@@ -1023,7 +990,6 @@ const companyTypes =
     doc.setTextColor(255, 255, 255);
     doc.text("RAPPORT PARCOURS", pageWidth - badgeWidth - marginX + 18, 45);
 
-    // Date
     let y = 110;
     doc.setFont("helvetica", "normal");
     doc.setTextColor(120, 120, 120);
@@ -1032,12 +998,10 @@ const companyTypes =
     doc.text(`Généré le ${dateStr}`, marginX, y);
     y += 25;
 
-    // Ligne
     doc.setDrawColor(220, 220, 220);
     doc.line(marginX, y, pageWidth - marginX, y);
     y += 25;
 
-    // Titre parcours classique
     doc.setFont("helvetica", "bold");
     doc.setTextColor(40, 72, 180);
     doc.setFontSize(14);
@@ -1046,34 +1010,29 @@ const companyTypes =
 
     doc.setFontSize(12);
     doc.setTextColor(50, 50, 50);
-    doc.text(job.title, marginX, y);
+    doc.text(job.title || job.name || "", marginX, y);
     y += 22;
 
-    // Étapes
     timelineSteps.forEach((step, idx) => {
       if (y > 720) {
         doc.addPage();
         y = 80;
       }
 
-      // Pastille (on garde le même orange dans le PDF)
       doc.setFillColor(255, 122, 89);
       doc.circle(marginX + 4, y - 4, 3, "F");
 
-      // Titre étape
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.setTextColor(30, 30, 30);
       doc.text(`${idx + 1}. ${step.title}`, marginX + 15, y);
 
-      // Durée à droite
       doc.setFontSize(9);
       doc.setTextColor(255, 122, 89);
       const txt = step.right || "";
       const txtW = doc.getTextWidth(txt);
       doc.text(txt, pageWidth - marginX - txtW, y);
 
-      // Sous-titre
       doc.setFont("helvetica", "normal");
       doc.setTextColor(90, 90, 90);
       doc.setFontSize(9);
@@ -1082,7 +1041,6 @@ const companyTypes =
       y += 32;
     });
 
-    // Nouvelle page : formations populaires
     doc.addPage();
     let y2 = 80;
 
@@ -1159,7 +1117,9 @@ const companyTypes =
       {/* Header + actions */}
       <div className="flex items-center justify-between gap-4">
         <div>
-          <div className="text-lg font-semibold">{job.title}</div>
+          <div className="text-lg font-semibold">
+            {job.title || job.name || "Métier"}
+          </div>
           <div className="text-sm text-gray-600">{job.badge}</div>
         </div>
 
@@ -1290,8 +1250,12 @@ const companyTypes =
       {/* Stats métier */}
       <section className="mt-6 rounded-2xl border bg-gradient-to-r from-indigo-50 to-orange-50 p-5">
         <div className="text-gray-900 font-semibold">
-          Statistiques du métier de {job.title}
+          Statistiques du métier de{" "}
+          <span className="text-indigo-700">
+            {job.title || job.name || "ce métier"}
+          </span>
         </div>
+
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <div className="rounded-xl bg-white/80 border p-4">
             <div className="text-xs uppercase tracking-wide text-gray-500">
@@ -1408,7 +1372,6 @@ const companyTypes =
                       {step.subtitle}
                     </div>
 
-                    {/* Boutons modifier / supprimer pour les étapes éditables */}
                     {typeof step.editableStepIndex === "number" && (
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                         <span className="text-gray-500">Étape :</span>
@@ -1555,7 +1518,7 @@ const companyTypes =
         </div>
       </section>
 
-      {/* Les étapes de ton parcours + Types d’entreprises */}
+      {/* Types d'entreprises */}
       <section className="mt-10">
         <div className="text-gray-900 font-semibold">
           Types d&apos;entreprises
@@ -1567,7 +1530,6 @@ const companyTypes =
           <b>Junior</b> ou <b>Intermédiaire</b>.
         </p>
 
-        {/* Bloc "Les étapes de ton parcours" */}
         <div className="mt-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-orange-50 to-pink-50 p-5 border border-orange-100">
           <div className="flex items-center gap-2 mb-4">
             <span className="text-xl">🎓</span>
