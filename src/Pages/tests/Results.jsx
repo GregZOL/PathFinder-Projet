@@ -731,7 +731,7 @@ export default function ResultsPage() {
         {/* Profil skills */}
       <section className="mt-8 rounded-2xl border bg-white p-6">
         <div className="font-semibold text-gray-900">
-          Ton profil en un coup d’œil
+          Ce que tu recherches dans un travail
         </div>
         <div className="mt-4 space-y-4">
           {competences.map((c, idx) => {

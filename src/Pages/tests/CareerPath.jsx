@@ -497,6 +497,29 @@ export default function CareerPath() {
   const [steps, setSteps] = useState([]);
   const [lastSavedAt, setLastSavedAt] = useState(null);
 
+    // Entreprise choisie par l'utilisateur (par métier)
+  const [selectedCompanyId, setSelectedCompanyId] = useState(() => {
+    try {
+      return localStorage.getItem(`pf.company.${jobId}`) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Persistance de l'entreprise sélectionnée
+  useEffect(() => {
+    try {
+      if (selectedCompanyId) {
+        localStorage.setItem(`pf.company.${jobId}`, selectedCompanyId);
+      } else {
+        localStorage.removeItem(`pf.company.${jobId}`);
+      }
+    } catch {
+      // ignore
+    }
+  }, [selectedCompanyId, jobId]);
+
+
   // Filtres
   const [locationFilter, setLocationFilter] = useState("all");
   const [priceFilter, setPriceFilter] = useState("all");
@@ -697,6 +720,15 @@ export default function CareerPath() {
     });
     return map;
   }, [companyTypes]);
+
+    // Entreprises concrètes générées par le backend IA (max 5)
+  const companies = useMemo(() => {
+    const list =
+      journeyData?.job?.companies || journeyData?.companies || [];
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 5);
+  }, [journeyData]);
+
 
   const jobStats = useMemo(() => {
     const stats = journeyData?.stats || job?.stats || null;
@@ -1518,199 +1550,153 @@ export default function CareerPath() {
         </div>
       </section>
 
-      {/* Types d'entreprises */}
+           {/* Entreprises concrètes générées par l'IA */}
       <section className="mt-10">
         <div className="text-gray-900 font-semibold">
-          Types d&apos;entreprises
+          Entreprises où tu pourrais travailler
         </div>
         <p className="text-sm text-gray-600">
-          Choisis le type d&apos;entreprise qui correspond à tes aspirations.
-          Tu peux ajouter chaque type à différentes étapes de ton parcours :
-          <b> Stage</b> (courte durée), <b>Alternance</b> (formation longue),{" "}
-          <b>Junior</b> ou <b>Intermédiaire</b>.
+          Voici quelques entreprises typiques qui recrutent des{" "}
+          {job.title || job.name || "profils comme le tien"}. Choisis celle qui
+          te parle le plus pour te projeter concrètement.
         </p>
 
-        <div className="mt-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-orange-50 to-pink-50 p-5 border border-orange-100">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="text-xl">🎓</span>
-            <div className="font-semibold text-gray-900">
-              Les étapes de ton parcours professionnel
-            </div>
+        {companies.length === 0 ? (
+          <div className="mt-4 rounded-xl border bg-white px-4 py-3 text-sm text-gray-600">
+            Les exemples d&apos;entreprises seront bientôt disponibles pour ce
+            métier.
           </div>
-          <div className="grid md:grid-cols-4 gap-4 text-sm text-gray-800">
-            <div>
-              <div className="flex items-center gap-2 font-semibold mb-1">
-                <span className="h-2 w-2 rounded-full bg-blue-500" />
-                Stage
-              </div>
-              <ul className="list-disc ml-5 space-y-1">
-                <li>Durée : 3 à 6 mois</li>
-                <li>Découverte du métier</li>
-                <li>Mission ponctuelle</li>
-                <li>Gratification minimum</li>
-                <li>Pendant les études</li>
-              </ul>
-            </div>
-            <div>
-              <div className="flex items-center gap-2 font-semibold mb-1">
-                <span className="h-2 w-2 rounded-full bg-orange-500" />
-                Alternance
-              </div>
-              <ul className="list-disc ml-5 space-y-1">
-                <li>Durée : 1 à 2 ans</li>
-                <li>Formation diplômante</li>
-                <li>Contrat pro / apprentissage</li>
-                <li>Rémunération complète</li>
-                <li>Frais de formation pris en charge</li>
-              </ul>
-            </div>
-            <div>
-              <div className="flex items-center gap-2 font-semibold mb-1">
-                <span className="h-2 w-2 rounded-full bg-green-500" />
-                Junior
-              </div>
-              <ul className="list-disc ml-5 space-y-1">
-                <li>Durée : 1 à 2 ans</li>
-                <li>Premier emploi (CDI/CDD)</li>
-                <li>Accompagnement &amp; formation</li>
-                <li>Salaire : 28k–40k€/an</li>
-                <li>Développer autonomie</li>
-              </ul>
-            </div>
-            <div>
-              <div className="flex items-center gap-2 font-semibold mb-1">
-                <span className="h-2 w-2 rounded-full bg-purple-500" />
-                Intermédiaire
-              </div>
-              <ul className="list-disc ml-5 space-y-1">
-                <li>Durée : 2 à 3 ans</li>
-                <li>Poste confirmé</li>
-                <li>Autonomie complète</li>
-                <li>Salaire : 40k–55k€/an</li>
-                <li>Mentorat &amp; leadership</li>
-              </ul>
-            </div>
-          </div>
-        </div>
+        ) : (
+          <div className="mt-5 grid gap-6 md:grid-cols-2">
+            {companies.map((c) => {
+              const isSelected = selectedCompanyId === c.id;
+              const pros = Array.isArray(c.pros) ? c.pros : [];
+              const cons = Array.isArray(c.cons) ? c.cons : [];
+              const keyFacts = Array.isArray(c.keyFacts) ? c.keyFacts : [];
 
-        <p className="mt-4 text-sm text-gray-600">
-          Ajoute-les à une étape : <b>Stage</b>, <b>Alternance</b>, <b>Junior</b>{" "}
-          ou <b>Intermédiaire</b>. Tu peux ensuite gérer les étapes directement
-          dans le parcours ci-dessus.
-        </p>
-
-        <div className="mt-5 space-y-8">
-          {companyTypes.map((t) => (
-            <div key={t.id} className="rounded-2xl border bg-white">
-              <div className="p-5">
-                <div className="inline-flex items-center gap-2">
-                  <span className="text-xl">{t.icon}</span>
-                  <div>
-                    <div className="font-semibold">{t.title}</div>
-                    <div className="text-gray-600">{t.subtitle}</div>
-                    <div className="text-xs text-gray-500">
-                      Exemples : {t.examples}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-4 mt-4">
-                  <div className="rounded-xl bg-green-50 p-4">
-                    <div className="font-medium text-green-900">
-                      Avantages
-                    </div>
-                    <ul className="mt-2 text-sm text-green-800 list-disc ml-5">
-                      {t.pros.map((p, i) => (
-                        <li key={i}>{p}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="rounded-xl bg-amber-50 p-4">
-                    <div className="font-medium text-amber-900">
-                      Points d&apos;attention
-                    </div>
-                    <ul className="mt-2 text-sm text-amber-800 list-disc ml-5">
-                      {t.cons.map((c, i) => (
-                        <li key={i}>{c}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="mt-5">
-                  <div className="text-sm font-medium text-gray-900">
-                    Entreprises dans ce domaine :
-                  </div>
-                  <div className="mt-2 grid md:grid-cols-2 gap-3">
-                    {t.companies.map((c) => (
-                      <div key={c} className="rounded-xl bg-gray-50 px-4 py-3">
-                        {c}
+              return (
+                <div
+                  key={c.id}
+                  className={[
+                    "rounded-2xl border bg-white p-5 transition-shadow",
+                    isSelected
+                      ? "border-indigo-500 shadow-lg shadow-indigo-100"
+                      : "border-gray-200 hover:shadow-md hover:shadow-gray-100",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {/* Header : nom + taille */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-base font-semibold text-gray-900">
+                        {c.name}
                       </div>
-                    ))}
+                      {c.sector && (
+                        <div className="text-xs text-gray-500 mt-0.5">
+                          {c.sector}
+                        </div>
+                      )}
+                      {c.size && (
+                        <div className="mt-1 inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">
+                          Taille : {c.size}
+                        </div>
+                      )}
+                    </div>
+                    {isSelected && (
+                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">
+                        Sélectionnée
+                      </span>
+                    )}
                   </div>
-                </div>
 
-                <div className="mt-6 rounded-xl bg-orange-50 p-4">
-                  <div className="text-sm font-medium text-gray-900">
-                    Statistiques du marché
-                  </div>
-                  <div className="mt-3 text-sm text-gray-800">
-                    Ont fait un stage dans ce type d&apos;entreprise
-                  </div>
-                  <StatBar pct={t.market.stagePct} color="bg-blue-600" />
-                  <div className="text-right text-xs text-gray-500 mt-1">
-                    {t.market.stagePct}%
+                  {/* Description 3–5 lignes */}
+                  {c.description && (
+                    <p className="mt-3 text-sm text-gray-700 whitespace-pre-line">
+                      {c.description}
+                    </p>
+                  )}
+
+                  {/* Pros / Cons */}
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    <div className="rounded-xl bg-green-50 p-3">
+                      <div className="text-xs font-semibold text-green-900">
+                        Points positifs
+                      </div>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-green-900">
+                        {pros.map((p, i) => (
+                          <li key={i}>{p}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 p-3">
+                      <div className="text-xs font-semibold text-amber-900">
+                        Points à surveiller
+                      </div>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-900">
+                        {cons.map((p, i) => (
+                          <li key={i}>{p}</li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
 
-                  <div className="mt-3 text-sm text-gray-800">
-                    Travaillent actuellement dans ce type
-                  </div>
-                  <StatBar pct={t.market.workPct} color="bg-orange-500" />
-                  <div className="text-right text-xs text-gray-500 mt-1">
-                    {t.market.workPct}%
-                  </div>
-                </div>
+                  {/* Chiffres / infos marquantes */}
+                  {keyFacts.length > 0 && (
+                    <div className="mt-4 rounded-xl bg-indigo-50 p-3">
+                      <div className="text-xs font-semibold text-indigo-900">
+                        Quelques chiffres clés
+                      </div>
+                      <ul className="mt-2 grid gap-2 text-xs text-indigo-900">
+                        {keyFacts.map((f, i) => (
+                          <li key={i} className="flex gap-2">
+                            <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
-                <div className="mt-5">
-                  <div className="text-sm font-medium text-gray-900 mb-2">
-                    Ajouter ce type d&apos;entreprise à quelle étape ?
-                  </div>
-                  <div className="grid md:grid-cols-2 gap-3">
-                    <button
-                      onClick={() => addStep(t.id, "stage")}
-                      className="rounded-xl border bg-white px-4 py-3 text-left hover:bg-gray-50"
-                    >
-                      <div className="font-medium">Stage</div>
-                      <div className="text-xs text-gray-500">3–6 mois</div>
-                    </button>
-                    <button
-                      onClick={() => addStep(t.id, "alt")}
-                      className="rounded-xl border bg-white px-4 py-3 text-left hover:bg-gray-50"
-                    >
-                      <div className="font-medium">Alternance</div>
-                      <div className="text-xs text-gray-500">1–2 ans</div>
-                    </button>
-                    <button
-                      onClick={() => addStep(t.id, "junior")}
-                      className="rounded-xl border bg-white px-4 py-3 text-left hover:bg-gray-50"
-                    >
-                      <div className="font-medium">Junior</div>
-                      <div className="text-xs text-gray-500">1–2 ans</div>
-                    </button>
-                    <button
-                      onClick={() => addStep(t.id, "inter")}
-                      className="rounded-xl border bg-white px-4 py-3 text-left hover:bg-gray-50"
-                    >
-                      <div className="font-medium">Intermédiaire</div>
-                      <div className="text-xs text-gray-500">2–3 ans</div>
-                    </button>
-                  </div>
+                  {/* Bouton de choix */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedCompanyId(isSelected ? null : c.id)
+                    }
+                    className={[
+                      "mt-4 w-full rounded-xl px-4 py-2 text-sm font-medium",
+                      isSelected
+                        ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                        : "border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {isSelected
+                      ? "Entreprise sélectionnée"
+                      : "Choisir cette entreprise"}
+                  </button>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Petit résumé sous les cartes */}
+        {selectedCompanyId && companies.length > 0 && (
+          <div className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+            Tu as sélectionné{" "}
+            <span className="font-semibold">
+              {companies.find((c) => c.id === selectedCompanyId)?.name ||
+                "une entreprise"}
+            </span>
+            . Tu peux t&apos;en servir comme exemple concret pour tes recherches
+            de stage, d&apos;alternance ou de premier job.
+          </div>
+        )}
       </section>
+
 
       {/* Sauvegarde & export */}
       <section className="mt-10 rounded-2xl border border-orange-100 bg-orange-50/40 px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">

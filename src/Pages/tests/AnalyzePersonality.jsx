@@ -2,32 +2,24 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { submitMbtiTest } from "../../api/pathfinderApi";
+import loadingGif from "../../assets/pathfinder-loading.gif";
 
 export default function AnalyzePersonality() {
   const navigate = useNavigate();
   const location = useLocation();
   const sessionId = location.state?.sessionId || null;
   const answers = location.state?.answers || null;
-  const [pct, setPct] = useState(0);
+
   const [status, setStatus] = useState(
     sessionId && Array.isArray(answers) ? "loading" : "missing"
   );
   const [error, setError] = useState(null);
 
   console.log("ANALYZE PAGE - sessionId:", sessionId);
-  console.log("ANALYZE PAGE - answers length:", Array.isArray(answers) ? answers.length : "pas un tableau");
-
-  useEffect(() => {
-    if (status !== "loading") return;
-
-    const start = Date.now();
-    const duration = 2500; // ms
-    const tick = setInterval(() => {
-      const p = Math.min(100, Math.round(((Date.now() - start) / duration) * 100));
-      setPct(p);
-    }, 40);
-    return () => clearInterval(tick);
-  }, [status]);
+  console.log(
+    "ANALYZE PAGE - answers length:",
+    Array.isArray(answers) ? answers.length : "pas un tableau"
+  );
 
   useEffect(() => {
     if (!sessionId || !Array.isArray(answers)) {
@@ -42,7 +34,10 @@ export default function AnalyzePersonality() {
         setStatus("loading");
         setError(null);
 
-        console.log("ANALYZE PAGE - appel API submitMbtiTest...", { sessionId, answers });
+        console.log("ANALYZE PAGE - appel API submitMbtiTest...", {
+          sessionId,
+          answers,
+        });
 
         const result = await submitMbtiTest({ sessionId, answers });
 
@@ -61,7 +56,7 @@ export default function AnalyzePersonality() {
         if (cancelled) return;
 
         console.error("Erreur analyse MBTI:", err);
-        
+
         setError(
           err?.message ||
             "Une erreur est survenue lors de l’analyse de ton profil."
@@ -84,8 +79,8 @@ export default function AnalyzePersonality() {
             Impossible d’analyser ton profil
           </h1>
           <p className="mt-2 text-sm text-gray-600">
-            Nous n’avons pas retrouvé tes réponses au test. Relance simplement un test
-            pour obtenir un nouveau résultat.
+            Nous n’avons pas retrouvé tes réponses au test. Relance simplement
+            un test pour obtenir un nouveau résultat.
           </p>
           <button
             onClick={() => navigate("/tests/complet")}
@@ -127,34 +122,40 @@ export default function AnalyzePersonality() {
     );
   }
 
+  // Etat "loading" → on montre ton GIF
   return (
     <div className="min-h-screen bg-white">
       <header className="h-14 border-b border-gray-100 flex items-center justify-between px-4">
-        <Link to="/tests/complet" className="text-sm text-gray-600 hover:text-gray-800">
+        <Link
+          to="/tests/complet"
+          className="text-sm text-gray-600 hover:text-gray-800"
+        >
           ← Retour au test
         </Link>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <div className="mx-auto h-16 w-16 rounded-full bg-green-50 grid place-items-center text-green-600 text-3xl">
-          ✓
-        </div>
-
-        <h1 className="mt-6 text-2xl font-semibold">Test terminé&nbsp;!</h1>
-        <p className="mt-2 text-gray-600">
-          Nous analysons votre personnalité 
-        </p>
-
-        <div className="mt-8 inline-flex items-center gap-2 text-orange-700 bg-orange-50 rounded-full px-4 py-1.5 text-sm">
-          <span role="img" aria-label="brain">🧠</span>
-          Calcul de votre profil personnalité
-        </div>
-
-        <div className="mx-auto mt-6 h-2 w-full max-w-2xl rounded-full bg-orange-100 overflow-hidden">
-          <div
-            className="h-2 bg-orange-500 transition-all"
-            style={{ width: `${pct}%` }}
+      <main className="max-w-3xl mx-auto px-4 py-16">
+        <div className="flex flex-col items-center text-center">
+          <img
+            src={loadingGif}
+            alt="Analyse de ton profil en cours"
+            className="w-32 h-32 mb-6 object-contain"
           />
+
+          <h1 className="mt-2 text-2xl font-semibold">
+            On analyse ton profil...
+          </h1>
+          <p className="mt-2 text-gray-600">
+            Quelques secondes de patience, on prépare ton résultat personnalisé
+            à partir de tes réponses.
+          </p>
+
+          <div className="mt-6 inline-flex items-center gap-2 text-orange-700 bg-orange-50 rounded-full px-4 py-1.5 text-sm">
+            <span role="img" aria-label="brain">
+              🧠
+            </span>
+            Calcul de ton profil de personnalité
+          </div>
         </div>
       </main>
     </div>
