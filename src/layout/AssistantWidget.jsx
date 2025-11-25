@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 
 export default function AssistantWidget() {
   const nav = useNavigate();
-  return (
+  /*return (
     <div className="fixed bottom-4 right-4 z-50">
       <button
         onClick={() => nav("/assistant")}   // <-- ICI on va vers /assistant
@@ -11,5 +11,5 @@ export default function AssistantWidget() {
         Poser une question à l’IA
       </button>
     </div>
-  );
+  );*/
 }
