@@ -1037,7 +1037,7 @@ export default function CareerPath() {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(40, 72, 180);
     doc.setFontSize(14);
-    doc.text("Parcours classique vers ce métier", marginX, y);
+    doc.text("Exemple de parcous pour ce métier", marginX, y);
     y += 18;
 
     doc.setFontSize(12);
@@ -1329,7 +1329,7 @@ export default function CareerPath() {
       {/* Timeline */}
       <section className="mt-10">
         <h2 className="text-xl font-semibold text-gray-900 mb-6">
-          Parcours classique vers ce métier
+          Exemple de parcours pour ce métier
         </h2>
 
         <ul className="relative pl-28 space-y-12">
