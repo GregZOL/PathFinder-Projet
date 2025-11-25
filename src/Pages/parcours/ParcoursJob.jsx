@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { fetchCompanyTypes, fetchJourneyByJob } from "../../api/pathfinderApi";
 import { defaultSteps } from "./parcoursDefaults";
 import TrainingCard from "../../components/parcours/TrainingCard.jsx";
+import LoadingScreen from "../../components/ui/LoadingScreen.jsx";
 
 // Timeline de fallback inspirée du HTML fourni quand le backend n'envoie pas de formations.
 const fallbackTimeline = [
@@ -254,9 +255,11 @@ export default function ParcoursJob() {
 
       <main className="max-w-5xl mx-auto px-4 py-8">
         {loading ? (
-          <div className="rounded-2xl border bg-white p-6 text-center text-sm text-gray-600">
-            Chargement du parcours...
-          </div>
+          <LoadingScreen
+            title="On construit ton parcours…"
+            subtitle="On récupère tes résultats et on génère un parcours adapté au métier que tu as choisi."
+            pill="Génération de ton parcours personnalisé"
+          />
         ) : error ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
             {error}
@@ -281,6 +284,8 @@ export default function ParcoursJob() {
                 </div>
               )}
             </div>
+            {/* ... le reste ne change pas ... */}
+
 
             {/* Stats métier */}
             {hasStats && (
