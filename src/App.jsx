@@ -1,10 +1,11 @@
 // src/App.jsx
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useEffect } from "react";
+import { loginDemo } from "./api/pathfinderApi";
+
 
 import Topbar from "./layout/Topbar.jsx";
 import AssistantWidget from "./layout/AssistantWidget.jsx";
-import { loginDemo } from "./api/pathfinderApi";
 
 import Home from "./Pages/Home.jsx";
 import OnboardingStep1 from "./Pages/OnboardingStep1.jsx";
@@ -24,6 +25,7 @@ import Presentation from "./Pages/Presentation.jsx";
 import ProfilePage from "./Pages/Profile.jsx";
 import Signup from "./Pages/Auth/Signup";
 import AssistantPage from "./Pages/PageAssistant.jsx";
+import ParcoursJob from "./Pages/parcours/ParcoursJob.jsx";
 
 
 

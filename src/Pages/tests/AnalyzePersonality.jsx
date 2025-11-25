@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { submitMbtiTest } from "../../api/pathfinderApi";
 import loadingGif from "../../assets/pathfinder-loading.gif";
+import LoadingScreen from "../../components/ui/LoadingScreen.jsx";
 
 export default function AnalyzePersonality() {
   const navigate = useNavigate();
@@ -122,7 +123,7 @@ export default function AnalyzePersonality() {
     );
   }
 
-  // Etat "loading" → on montre ton GIF
+    // État "loading" → on montre le composant de chargement
   return (
     <div className="min-h-screen bg-white">
       <header className="h-14 border-b border-gray-100 flex items-center justify-between px-4">
@@ -135,28 +136,11 @@ export default function AnalyzePersonality() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-16">
-        <div className="flex flex-col items-center text-center">
-          <img
-            src={loadingGif}
-            alt="Analyse de ton profil en cours"
-            className="w-32 h-32 mb-6 object-contain"
-          />
-
-          <h1 className="mt-2 text-2xl font-semibold">
-            On analyse ton profil...
-          </h1>
-          <p className="mt-2 text-gray-600">
-            Quelques secondes de patience, on prépare ton résultat personnalisé
-            à partir de tes réponses.
-          </p>
-
-          <div className="mt-6 inline-flex items-center gap-2 text-orange-700 bg-orange-50 rounded-full px-4 py-1.5 text-sm">
-            <span role="img" aria-label="brain">
-              🧠
-            </span>
-            Calcul de ton profil de personnalité
-          </div>
-        </div>
+        <LoadingScreen
+          title="On analyse ton profil..."
+          subtitle="Quelques secondes de patience, on prépare ton résultat personnalisé à partir de tes réponses."
+          pill="Calcul de ton profil de personnalité"
+        />
       </main>
     </div>
   );

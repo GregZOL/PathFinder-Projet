@@ -548,7 +548,6 @@ export default function FullTest() {
               <input
                 type="email"
                 className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
-                defaultValue="pathfinder@ifoundit.lost"
                 placeholder="ton.email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
